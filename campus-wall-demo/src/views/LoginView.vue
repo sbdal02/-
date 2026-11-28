@@ -145,7 +145,7 @@ async function doReset() {
     </div>
 
     <div class="hero">
-      <h1>有事，<br />上墙说。</h1>
+      <h1>有事，<br />上墙说</h1>
       <p class="sub">发帖、找失物、逛二手，<br />都能被同学看到。</p>
     </div>
 
