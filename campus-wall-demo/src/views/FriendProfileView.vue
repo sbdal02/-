@@ -13,6 +13,8 @@ const posts = ref([])
 const loading = ref(true)
 const remark = ref('')
 const blocked = ref(false)
+const muted = ref(false)
+const pinned = ref(false)
 const isFriend = ref(false)
 const showRemark = ref(false)
 const remarkDraft = ref('')
@@ -31,6 +33,8 @@ async function load() {
     remark.value = res.remark || ''
     isFriend.value = Boolean(res.isFriend)
     blocked.value = Boolean(res.blocked)
+    muted.value = Boolean(res.muted)
+    pinned.value = Boolean(res.pinned)
   } catch (error) {
     pushToast(error.message || '加载失败', 'error')
   } finally {
@@ -71,6 +75,40 @@ async function toggleBlock() {
     pushToast(next ? '已加入黑名单' : '已解除拉黑')
   } catch (error) {
     pushToast(error.message || '操作失败', 'error')
+  } finally {
+    acting.value = false
+  }
+}
+
+async function togglePref(key) {
+  if (acting.value) return
+  acting.value = true
+  const next = key === 'pinned' ? !pinned.value : !muted.value
+  try {
+    const res = await api.setChatPrefs(route.params.id, { [key]: next })
+    if (key === 'pinned') {
+      pinned.value = Boolean(res.pinned)
+      pushToast(pinned.value ? '已置顶聊天' : '已取消置顶')
+    } else {
+      muted.value = Boolean(res.muted)
+      pushToast(muted.value ? '已开启消息免打扰' : '已关闭消息免打扰')
+    }
+  } catch (error) {
+    pushToast(error.message || '设置失败', 'error')
+  } finally {
+    acting.value = false
+  }
+}
+
+async function clearChat() {
+  if (acting.value) return
+  if (!window.confirm('清空后你看不到这段聊天记录，对方不受影响，确定吗？')) return
+  acting.value = true
+  try {
+    await api.clearChat(route.params.id)
+    pushToast('聊天记录已清空')
+  } catch (error) {
+    pushToast(error.message || '清空失败', 'error')
   } finally {
     acting.value = false
   }
@@ -151,11 +189,24 @@ function openPost(post) {
           <svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1.5 3.5H20l-1.5 4H9" /></svg>
           <span>举报</span>
         </button>
+        <div class="act" @click="togglePref('pinned')">
+          <svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 4 4H6l4-4z" /><path d="M12 13v7" /></svg>
+          <span>置顶聊天</span>
+          <span class="switch" :class="{ on: pinned }"><i></i></span>
+        </div>
+        <div class="act" @click="togglePref('muted')">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a3 3 0 0 1 0 6" /></svg>
+          <span>消息免打扰</span>
+          <span class="switch" :class="{ on: muted }"><i></i></span>
+        </div>
       </section>
 
       <section class="card danger">
         <button class="act danger-btn" :class="{ on: blocked }" :disabled="acting" @click="toggleBlock">
           <span>{{ blocked ? '解除拉黑' : '加入黑名单' }}</span>
+        </button>
+        <button class="act danger-btn" :disabled="acting" @click="clearChat">
+          <span>清空聊天记录</span>
         </button>
         <button v-if="isFriend" class="act danger-btn" :disabled="acting" @click="removeFriend">
           <span>删除好友</span>
@@ -320,6 +371,36 @@ function openPost(post) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.switch {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--c-line-strong);
+  position: relative;
+  transition: background 0.18s ease;
+}
+
+.switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: left 0.18s ease;
+}
+
+.switch.on {
+  background: var(--c-primary);
+}
+
+.switch.on i {
+  left: 18px;
 }
 
 .danger-btn {

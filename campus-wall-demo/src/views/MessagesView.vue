@@ -121,8 +121,14 @@ function onAgent() {
         <Avatar :src="chat.avatar" :name="chat.remark || chat.nickname" :size="40" />
         <div class="c-main">
           <div class="c-top">
-            <strong>{{ chat.remark || chat.nickname }}</strong>
-            <span>{{ chat.lastTime ? timeText(chat.lastTime) : '' }}</span>
+            <strong>
+              <em v-if="chat.pinned" class="pin-tag">置顶</em>
+              {{ chat.remark || chat.nickname }}
+            </strong>
+            <span class="c-time">
+              <svg v-if="chat.muted" class="mute-icon" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a3 3 0 0 1 0 6" /></svg>
+              {{ chat.lastTime ? timeText(chat.lastTime) : '' }}
+            </span>
           </div>
           <p>{{ chat.lastMessage || chatStatusText(chat) || '打个招呼吧' }}</p>
         </div>
@@ -332,6 +338,33 @@ function onAgent() {
 .c-top span {
   font-size: 9.5px;
   color: var(--c-ink-3);
+}
+
+.c-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.mute-icon {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--c-ink-3);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.pin-tag {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--c-primary-deep);
+  background: var(--c-primary-soft);
+  padding: 1px 5px;
+  border-radius: 5px;
+  margin-right: 4px;
 }
 
 .c-main p {

@@ -160,7 +160,7 @@ export async function refreshUnread() {
       api.systemMessages(),
       api.interactions()
     ])
-    const chatUnread = (chatRes.chats || []).reduce((sum, c) => sum + (c.unread || 0), 0)
+    const chatUnread = (chatRes.chats || []).reduce((sum, c) => sum + (c.muted ? 0 : c.unread || 0), 0)
     const marketUnread = (marketRes.messages || []).filter((m) => !m.read).length
     const noticeUnread = sysRes.unread || 0
     const interactionUnread = interRes.unread || 0

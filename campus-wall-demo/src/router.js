@@ -15,6 +15,7 @@ import FeedbackView from './views/FeedbackView.vue'
 import AboutView from './views/AboutView.vue'
 import SettingsView from './views/SettingsView.vue'
 import AccountSecurityView from './views/AccountSecurityView.vue'
+import StorageView from './views/StorageView.vue'
 import ThemeView from './views/ThemeView.vue'
 import ModelConfigView from './views/ModelConfigView.vue'
 import SearchView from './views/SearchView.vue'
@@ -54,6 +55,7 @@ const routes = [
   { path: '/m/about', component: AboutView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/settings', component: SettingsView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/settings/account', component: AccountSecurityView, meta: { layout: 'mobile', tab: false } },
+  { path: '/m/settings/storage', component: StorageView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/theme', component: ThemeView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/agent/models/:key', component: ModelConfigView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/search', component: SearchView, meta: { layout: 'mobile', tab: false } },

@@ -15,6 +15,7 @@ const groups = [
     title: '服务',
     items: [
       { name: '深色模式', path: '/m/theme' },
+      { name: '存储', path: '/m/settings/storage' },
       { name: '用户协议', path: '/m/rules' },
       { name: '关于火洲校园墙', path: '/m/about' },
       { name: '意见反馈', path: '/m/feedback' }

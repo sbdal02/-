@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadDb, saveDb, nextId, publicUser, isAdmin } from './db.js'
@@ -787,6 +787,44 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (path === '/api/me/storage' && method === 'GET') {
+      const user = requireUser(req)
+      const db = loadDb()
+      let uploadsSize = 0
+      let uploadsCount = 0
+      let myUploadsSize = 0
+      let myUploadsCount = 0
+      if (existsSync(uploadsDir)) {
+        for (const name of readdirSync(uploadsDir)) {
+          try {
+            const info = statSync(join(uploadsDir, name))
+            if (!info.isFile()) continue
+            uploadsSize += info.size
+            uploadsCount += 1
+            if (name.startsWith(`${user.id}-`)) {
+              myUploadsSize += info.size
+              myUploadsCount += 1
+            }
+          } catch {
+            /* 忽略无法读取的文件 */
+          }
+        }
+      }
+      const dbFile = join(__dirname, 'data', 'db.json')
+      const dbSize = existsSync(dbFile) ? statSync(dbFile).size : 0
+      json(res, {
+        dbSize,
+        uploadsSize,
+        uploadsCount,
+        myUploadsSize,
+        myUploadsCount,
+        myPosts: db.posts.filter((p) => p.userId === user.id).length,
+        myComments: db.comments.filter((c) => c.userId === user.id).length,
+        myMessages: db.friendMessages.filter((m) => m.fromId === user.id).length
+      })
+      return true
+    }
+
     if (parts[1] === 'posts' && parts[2] && parts[3] === 'comments' && method === 'GET') {
       const user = requireUser(req)
       const db = loadDb()
@@ -1205,7 +1243,15 @@ export async function handleApi(req, res) {
         .map(([otherId, info]) => {
           const person = db.users.find((u) => u.id === otherId)
           if (!person) return null
-          const msgs = db.friendMessages.filter((m) => (m.fromId === otherId && m.toId === user.id) || (m.fromId === user.id && m.toId === otherId))
+          const pref = (db.chatPrefs || []).find((p) => p.userId === user.id && p.targetId === otherId)
+          const clearedAt = (db.chatClears || [])
+            .filter((c) => c.userId === user.id && c.targetId === otherId)
+            .reduce((max, c) => Math.max(max, c.clearedAt || 0), 0)
+          const msgs = db.friendMessages.filter(
+            (m) =>
+              m.createdAt > clearedAt &&
+              ((m.fromId === otherId && m.toId === user.id) || (m.fromId === user.id && m.toId === otherId))
+          )
           const last = msgs.slice().sort((a, b) => b.createdAt - a.createdAt)[0]
           return {
             id: person.id,
@@ -1217,6 +1263,8 @@ export async function handleApi(req, res) {
             isFriend: info.isFriend,
             pendingDirection: info.pendingDirection,
             remark: info.remark || '',
+            muted: Boolean(pref && pref.muted),
+            pinned: Boolean(pref && pref.pinned),
             blocked: (db.blocks || []).some((b) => b.userId === user.id && b.targetId === otherId),
             blockedBy: (db.blocks || []).some((b) => b.userId === otherId && b.targetId === user.id),
             lastMessage: chatPreview(last),
@@ -1225,7 +1273,10 @@ export async function handleApi(req, res) {
           }
         })
         .filter(Boolean)
-        .sort((a, b) => (b.lastTime || 0) - (a.lastTime || 0))
+        .sort((a, b) => {
+          if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
+          return (b.lastTime || 0) - (a.lastTime || 0)
+        })
       json(res, { chats })
       return true
     }
@@ -1303,6 +1354,34 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (parts[1] === 'friends' && parts[2] && parts[3] === 'prefs' && method === 'PUT') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const targetId = Number(parts[2])
+      db.chatPrefs = db.chatPrefs || []
+      let pref = db.chatPrefs.find((p) => p.userId === user.id && p.targetId === targetId)
+      if (!pref) {
+        pref = { userId: user.id, targetId, muted: false, pinned: false }
+        db.chatPrefs.push(pref)
+      }
+      if (typeof body.muted === 'boolean') pref.muted = body.muted
+      if (typeof body.pinned === 'boolean') pref.pinned = body.pinned
+      saveDb()
+      json(res, { muted: pref.muted, pinned: pref.pinned })
+      return true
+    }
+
+    if (parts[1] === 'friends' && parts[2] && parts[3] === 'messages' && method === 'DELETE') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const targetId = Number(parts[2])
+      db.chatClears = db.chatClears || []
+      db.chatClears.push({ userId: user.id, targetId, clearedAt: Date.now() })
+      saveDb()
+      json(res, { ok: true })
+      return true
+    }
+
     if (parts[1] === 'friends' && parts[2] && parts[3] === 'block' && (method === 'POST' || method === 'DELETE')) {
       const user = requireUser(req)
       const db = loadDb()
@@ -1350,8 +1429,15 @@ export async function handleApi(req, res) {
       if (!isFriend && !pending && !hasHistory) {
         throw Object.assign(new Error("还不是好友"), { status: 403 })
       }
+      const clearedAt = (db.chatClears || [])
+        .filter((c) => c.userId === user.id && c.targetId === friendId)
+        .reduce((max, c) => Math.max(max, c.clearedAt || 0), 0)
       const list = db.friendMessages
-        .filter((m) => (m.fromId === user.id && m.toId === friendId) || (m.fromId === friendId && m.toId === user.id))
+        .filter(
+          (m) =>
+            m.createdAt > clearedAt &&
+            ((m.fromId === user.id && m.toId === friendId) || (m.fromId === friendId && m.toId === user.id))
+        )
         .sort((a, b) => a.createdAt - b.createdAt)
       list.forEach((m) => { if (m.toId === user.id) m.read = true })
       saveDb()
@@ -1453,6 +1539,7 @@ export async function handleApi(req, res) {
       const friendship = db.friendships.find(
         (f) => (f.userId === viewer.id && f.friendId === target.id) || (f.userId === target.id && f.friendId === viewer.id)
       )
+      const pref = (db.chatPrefs || []).find((p) => p.userId === viewer.id && p.targetId === target.id)
       const posts = db.posts
         .filter((p) => p.userId === target.id && (p.visibility || 'public') === 'public')
         .sort((a, b) => b.createdAt - a.createdAt)
@@ -1464,6 +1551,8 @@ export async function handleApi(req, res) {
         user: safe,
         posts: posts.map((p) => decoratePost(p, db, viewer.id)),
         remark: friendship && friendship.userId === viewer.id ? friendship.remark || '' : '',
+        muted: Boolean(pref && pref.muted),
+        pinned: Boolean(pref && pref.pinned),
         isFriend: Boolean(friendship && (friendship.status || 'accepted') === 'accepted'),
         pendingDirection: friendship && (friendship.status || 'accepted') === 'pending'
           ? (friendship.userId === viewer.id ? 'out' : 'in')

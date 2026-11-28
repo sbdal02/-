@@ -76,6 +76,9 @@ export const api = {
   userProfile: (id) => request(`/api/users/${id}/profile`),
   reportUser: (id, reason) => request(`/api/users/${id}/report`, { method: 'POST', body: { reason } }),
   uploadFile: (payload) => request('/api/upload-file', { method: 'POST', body: payload }),
+  setChatPrefs: (id, payload) => request(`/api/friends/${id}/prefs`, { method: 'PUT', body: payload }),
+  clearChat: (id) => request(`/api/friends/${id}/messages`, { method: 'DELETE' }),
+  storageStats: () => request('/api/me/storage'),
   readMessage: (id) => request(`/api/messages/${id}/read`, { method: 'POST' }),
 
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: payload }),
