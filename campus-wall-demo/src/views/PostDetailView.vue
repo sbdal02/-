@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { pushToast } from '../store'
 import { api, getToken } from '../api'
 import { compressImage } from '../image'
+import { relativeTime, nowTick } from '../time'
 import MentionPicker from '../components/MentionPicker.vue'
 import EmojiPicker from '../components/EmojiPicker.vue'
 
@@ -11,6 +12,11 @@ const route = useRoute()
 const router = useRouter()
 
 const post = ref(null)
+
+const postTime = computed(() => {
+  nowTick.value
+  return post.value && post.value.createdAt ? relativeTime(post.value.createdAt) : (post.value && post.value.time) || ''
+})
 const comments = ref([])
 const comment = ref('')
 const anonComment = ref(false)
@@ -300,6 +306,7 @@ function mapPost(data) {
     channelName: data.channel,
     body: data.body,
     images: data.images || [],
+    createdAt: data.createdAt,
     time: timeText(data.createdAt),
     likes: data.likeCount,
     liked: data.liked,
@@ -455,7 +462,7 @@ function submitReport() {
             <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
             <span v-if="!post.anonymous" class="tag tag-channel">认证学生</span>
           </div>
-          <span class="meta">{{ post.channelName }} · {{ post.time }}</span>
+          <span class="meta">{{ post.channelName }} · {{ postTime }}</span>
         </div>
       </div>
 

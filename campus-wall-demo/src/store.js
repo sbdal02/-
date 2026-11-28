@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api, getToken, setToken } from './api'
+import { relativeTime } from './time'
 
 const CHANNEL_NAMES = { treehole: '树洞', study: '学习互助', lost: '失物招领', activity: '活动' }
 
@@ -111,7 +112,8 @@ export async function loadPosts(params = {}) {
     channelName: CHANNEL_NAMES[p.channel] || p.channel || '校园',
     body: p.body,
     images: p.images || [],
-    time: '刚刚',
+    time: relativeTime(p.createdAt),
+    createdAt: p.createdAt,
     likes: p.likeCount,
     liked: p.liked,
     favorited: Boolean(p.favorited),
@@ -195,7 +197,8 @@ export async function publishPostAsync(payload) {
     channelName: CHANNEL_NAMES[post.channel] || post.channel || '校园',
     body: post.body,
     images: post.images || [],
-    time: '刚刚',
+    time: relativeTime(post.createdAt || Date.now()),
+    createdAt: post.createdAt || Date.now(),
     likes: 0,
     liked: false,
     comments: [],

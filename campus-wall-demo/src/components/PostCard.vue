@@ -2,12 +2,18 @@
 import { computed } from 'vue'
 import { toggleLike, pushToast } from '../store'
 import { api } from '../api'
+import { relativeTime, nowTick } from '../time'
 
 const props = defineProps({
   post: { type: Object, required: true }
 })
 
 const emit = defineEmits(['open'])
+
+const timeLabel = computed(() => {
+  nowTick.value
+  return props.post.createdAt ? relativeTime(props.post.createdAt) : props.post.time || ''
+})
 
 
 const mediaClass = computed(() => {
@@ -62,7 +68,7 @@ function isImageAvatar(value) {
         </div>
         <div class="meta">
           <span class="tag tag-channel">{{ post.channelName }}</span>
-          <span class="time">{{ post.time }}</span>
+          <span class="time">{{ timeLabel }}</span>
         </div>
       </div>
       <span v-if="post.status === 'pending'" class="status pending">审核中</span>
