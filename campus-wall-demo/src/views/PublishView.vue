@@ -13,6 +13,8 @@ const body = ref('')
 const anonymous = ref(true)
 const selected = ref([])
 const fileInput = ref(null)
+const cameraInput = ref(null)
+const showImageSource = ref(false)
 const uploading = ref(false)
 const submitting = ref(false)
 const visibility = ref('public')
@@ -51,6 +53,16 @@ function pickImage() {
     pushToast('最多上传 5 张照片', 'error')
     return
   }
+  showImageSource.value = true
+}
+
+function takePhoto() {
+  showImageSource.value = false
+  if (cameraInput.value) cameraInput.value.click()
+}
+
+function chooseFromGallery() {
+  showImageSource.value = false
   if (fileInput.value) fileInput.value.click()
 }
 
@@ -229,7 +241,8 @@ async function runCompose() {
         >
           <span>{{ uploading ? '…' : '＋' }}</span>
         </button>
-        <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden @change="onFile" />
+        <input ref="fileInput" type="file" accept="image/*" hidden @change="onFile" />
+        <input ref="cameraInput" type="file" accept="image/*" capture="environment" hidden @change="onFile" />
       </div>
     </section>
 
@@ -278,6 +291,21 @@ async function runCompose() {
         <button v-if="selected.length > 1" class="pv-nav" aria-label="上一张" @click="prevPreview">‹</button>
         <button class="pv-del" @click="removePreview">删除这张</button>
         <button v-if="selected.length > 1" class="pv-nav" aria-label="下一张" @click="nextPreview">›</button>
+      </div>
+    </div>
+
+    <div v-if="showImageSource" class="src-mask" @click.self="showImageSource = false">
+      <div class="src-sheet">
+        <p class="src-title">添加图片</p>
+        <button class="src-btn" @click="takePhoto">
+          <svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7l1.1-1.6A1 1 0 0 1 9.1 4h5.8a1 1 0 0 1 .8.4L16.8 6h1.7A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" /><circle cx="12" cy="13" r="3.2" /></svg>
+          <span>拍照</span>
+        </button>
+        <button class="src-btn" @click="chooseFromGallery">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4 18l4.5-4.5 3.5 3.5 3-3L20 18" /></svg>
+          <span>从手机相册选择</span>
+        </button>
+        <button class="src-cancel" @click="showImageSource = false">取消</button>
       </div>
     </div>
 
@@ -755,6 +783,71 @@ async function runCompose() {
 
 .vis-btn.on strong {
   color: var(--c-primary-deep);
+}
+
+.src-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  background: rgba(9, 42, 40, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.src-sheet {
+  width: 100%;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.src-title {
+  padding: 6px 4px 8px;
+  font-size: 12px;
+  color: var(--c-ink-3);
+  text-align: center;
+}
+
+.src-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  color: var(--c-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.src-btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-primary-deep);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.src-btn:active {
+  background: var(--c-primary-soft);
+}
+
+.src-cancel {
+  height: 46px;
+  margin-top: 2px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .compose-mask {
