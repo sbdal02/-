@@ -696,7 +696,10 @@ function submitReport() {
 <style scoped>
 .detail {
   position: relative;
-  padding: 10px 0 calc(16px + env(safe-area-inset-bottom));
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0 0;
 }
 
 .nav {
@@ -903,11 +906,19 @@ function submitReport() {
 }
 
 .comments {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   margin: 12px 12px 0;
   padding: 15px;
   background: var(--c-surface);
   border-radius: 18px;
   border: 1px solid var(--c-line);
+}
+
+.comments .empty {
+  margin: auto;
+  padding: 28px 0;
 }
 
 .comments-head {
