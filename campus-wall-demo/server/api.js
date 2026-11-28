@@ -20,6 +20,7 @@ import {
   removeOtherDevices
 } from './auth.js'
 import { textToSpeech, speechToText } from './voice.js'
+import { audit, AUDIT_ACTIONS } from './audit.js'
 import { callDeepSeek } from './llm.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -343,17 +344,31 @@ export async function handleApi(req, res) {
     const body = method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH' ? await readBody(req) : {}
 
     if (path === '/api/auth/register' && method === 'POST') {
-      json(res, await register(body))
+      const result = await register(body)
+      const db = loadDb()
+      const created = db.users.find((u) => result.user && u.id === result.user.id)
+      audit(db, req, created, 'register', `昵称：${created ? created.nickname : ''}`)
+      saveDb()
+      json(res, result)
       return true
     }
 
     if (path === '/api/auth/login' && method === 'POST') {
-      json(res, await login(body))
+      const result = await login(body)
+      const db = loadDb()
+      const user = db.users.find((u) => result.user && u.id === result.user.id)
+      audit(db, req, user, 'login', '登录成功')
+      saveDb()
+      json(res, result)
       return true
     }
 
     if (path === '/api/auth/logout' && method === 'POST') {
+      const db = loadDb()
+      const user = getUserByToken(tokenFromRequest(req))
+      audit(db, req, user, 'logout', '退出登录')
       logout(tokenFromRequest(req))
+      saveDb()
       json(res, { ok: true })
       return true
     }
@@ -1684,6 +1699,35 @@ export async function handleApi(req, res) {
       const safeName = `${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
       writeFileSync(join(uploadsDir, safeName), buffer)
       json(res, { url: `/uploads/${safeName}`, name: fileName.slice(0, 80), size: buffer.length })
+      return true
+    }
+
+    if (path === '/api/admin/logs' && method === 'GET') {
+      requireAdmin(req)
+      const db = loadDb()
+      const query = new URL(req.url, 'http://localhost')
+      const action = String(query.searchParams.get('action') || '')
+      const q = String(query.searchParams.get('q') || '').trim().toLowerCase()
+      const page = Math.max(1, Number(query.searchParams.get('page')) || 1)
+      const size = Math.min(100, Math.max(10, Number(query.searchParams.get('size')) || 30))
+      let list = [...(db.auditLogs || [])].sort((a, b) => b.at - a.at)
+      if (action) list = list.filter((item) => item.action === action)
+      if (q) {
+        list = list.filter((item) =>
+          [item.userName, item.detail, item.targetName, item.actionName, item.userId]
+            .map((v) => String(v || '').toLowerCase())
+            .some((v) => v.includes(q))
+        )
+      }
+      const total = list.length
+      const start = (page - 1) * size
+      json(res, {
+        total,
+        page,
+        size,
+        actions: Object.entries(AUDIT_ACTIONS).map(([key, name]) => ({ key, name })),
+        logs: list.slice(start, start + size)
+      })
       return true
     }
 

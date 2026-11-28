@@ -17,7 +17,8 @@ const nav = computed(() => [
   { path: '/admin/dashboard', label: '运营概览', icon: '◧' },
   { path: '/admin/content', label: '内容管理', icon: '▤' },
   { path: '/admin/users', label: '用户管理', icon: '☺' },
-  { path: '/admin/feedback', label: '意见反馈', icon: '✉' }
+  { path: '/admin/feedback', label: '意见反馈', icon: '✉' },
+  { path: '/admin/logs', label: '操作日志', icon: '▦' }
 ])
 
 const title = computed(() => route.meta.title || '管理后台')

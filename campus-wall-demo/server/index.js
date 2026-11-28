@@ -6,6 +6,7 @@ import { dirname, join, extname } from 'node:path'
 import { handleApi } from './api.js'
 import { loadDb, saveDb, nextId } from './db.js'
 import { getUserByToken, tokenFromRequest } from './auth.js'
+import { audit } from './audit.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -338,6 +339,73 @@ function saveAgentTurn(user, conversationId, userText, assistantText) {
 
 const uploadsDir = join(__dirname, 'uploads')
 const distDir = join(__dirname, '..', 'dist')
+const AUDIT_RULES = [
+  { method: 'POST', re: /^\/api\/posts$/, action: 'post_create' },
+  { method: 'DELETE', re: /^\/api\/posts\/\d+$/, action: 'post_delete' },
+  { method: 'POST', re: /^\/api\/posts\/\d+\/comments$/, action: 'comment_create' },
+  { method: 'DELETE', re: /^\/api\/comments\/\d+$/, action: 'comment_delete' },
+  { method: 'POST', re: /^\/api\/posts\/\d+\/favorite$/, action: 'favorite' },
+  { method: 'POST', re: /^\/api\/posts\/\d+\/report$/, action: 'report' },
+  { method: 'POST', re: /^\/api\/users\/\d+\/report$/, action: 'report' },
+  { method: 'POST', re: /^\/api\/friends$/, action: 'friend_request' },
+  { method: 'POST', re: /^\/api\/friends\/\d+\/accept$/, action: 'friend_accept' },
+  { method: 'DELETE', re: /^\/api\/friends\/\d+$/, action: 'friend_delete' },
+  { method: 'POST', re: /^\/api\/friends\/\d+\/block$/, action: 'user_block' },
+  { method: 'POST', re: /^\/api\/friends\/\d+\/messages$/, action: 'message_send' },
+  { method: 'PUT', re: /^\/api\/friends\/\d+\/remark$/, action: 'friend_remark' },
+  { method: 'DELETE', re: /^\/api\/friends\/\d+\/messages$/, action: 'chat_clear' },
+  { method: 'POST', re: /^\/api\/me\/devices\/[^/]+\/block$/, action: 'device_block' },
+  { method: 'DELETE', re: /^\/api\/me\/devices\/[^/]+$/, action: 'device_kick' },
+  { method: 'POST', re: /^\/api\/me\/devices\/logout-others$/, action: 'device_kick' },
+  { method: 'PUT', re: /^\/api\/admin\/users\/\d+$/, action: 'admin_user_disable' },
+  { method: 'POST', re: /^\/api\/admin\/feedback\/\d+$/, action: 'admin_feedback' },
+  { method: 'POST', re: /^\/api\/upload$/, action: 'upload_image' },
+  { method: 'POST', re: /^\/api\/upload-file$/, action: 'upload_file' }
+]
+
+function recordAudit(req, res) {
+  if (!req.url || !req.url.startsWith('/api/')) return
+  const method = req.method || 'GET'
+  if (method === 'GET') return
+  if (res.statusCode >= 400) return
+  const path = req.url.split('?')[0]
+  const rule = AUDIT_RULES.find((item) => item.method === method && item.re.test(path))
+  if (!rule) return
+  try {
+    const db = loadDb()
+    const user = getUserByToken(tokenFromRequest(req))
+    const idMatch = path.match(/\/(?:posts|users|friends|feedback)\/(\d+)/)
+    const targetId = idMatch ? Number(idMatch[1]) : 0
+    const target = targetId ? db.users.find((u) => u.id === targetId) : null
+    let detail = ''
+    if (rule.action === 'post_create' && user) {
+      const last = (db.posts || [])
+        .filter((p) => p.userId === user.id)
+        .sort((a, b) => b.createdAt - a.createdAt)[0]
+      if (last) detail = String(last.body || '').slice(0, 80)
+    } else if (rule.action === 'comment_create' && user) {
+      const last = (db.comments || [])
+        .filter((c) => c.userId === user.id)
+        .sort((a, b) => b.createdAt - a.createdAt)[0]
+      if (last) detail = String(last.body || '').slice(0, 80)
+    } else if (['favorite', 'report', 'post_delete'].includes(rule.action) && targetId) {
+      const post = (db.posts || []).find((p) => p.id === targetId)
+      if (post) detail = String(post.body || '').slice(0, 60)
+    } else if (rule.action === 'friend_request' || rule.action === 'friend_accept' || rule.action === 'friend_delete' || rule.action === 'user_block') {
+      detail = target ? `对象：${target.nickname}` : `对象ID：${targetId}`
+    } else if (rule.action === 'device_block' || rule.action === 'device_kick') {
+      detail = path
+    }
+    audit(db, req, user, rule.action, detail, {
+      targetUserId: target ? target.id : targetId,
+      targetName: target ? target.nickname : ''
+    })
+    saveDb()
+  } catch {
+    /* 日志失败不影响主流程 */
+  }
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -519,7 +587,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url.startsWith('/api/')) {
     const handled = await handleApi(req, res)
-    if (handled) return
+    if (handled) {
+      recordAudit(req, res)
+      return
+    }
   }
 
   if (req.method === 'GET') {

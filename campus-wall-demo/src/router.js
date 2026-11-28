@@ -40,6 +40,7 @@ import AdminDashboard from './views/admin/AdminDashboard.vue'
 import AdminContent from './views/admin/AdminContent.vue'
 import AdminUsers from './views/admin/AdminUsers.vue'
 import AdminFeedback from './views/admin/AdminFeedback.vue'
+import AdminLogsView from './views/admin/AdminLogsView.vue'
 
 const routes = [
   { path: '/', redirect: '/m/home' },
@@ -85,7 +86,8 @@ const routes = [
 
       { path: 'content', component: AdminContent, meta: { title: '内容管理' } },
       { path: 'users', component: AdminUsers, meta: { title: '用户管理' } },
-      { path: 'feedback', component: AdminFeedback, meta: { title: '意见反馈' } }
+      { path: 'feedback', component: AdminFeedback, meta: { title: '意见反馈' } },
+      { path: 'logs', component: AdminLogsView, meta: { title: '操作日志' } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/m/home' }

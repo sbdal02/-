@@ -87,6 +87,7 @@ export const api = {
   setChatPrefs: (id, payload) => request(`/api/friends/${id}/prefs`, { method: 'PUT', body: payload }),
   clearChat: (id) => request(`/api/friends/${id}/messages`, { method: 'DELETE' }),
   storageStats: () => request('/api/me/storage'),
+  adminLogs: (params = {}) => request(`/api/admin/logs?${new URLSearchParams(params)}`),
   readMessage: (id) => request(`/api/messages/${id}/read`, { method: 'POST' }),
 
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: payload }),

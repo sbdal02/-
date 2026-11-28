@@ -45,6 +45,7 @@ function buildSeed() {
     reports: [],
     chatPrefs: [],
     chatClears: [],
+    auditLogs: [],
     feedback: [],
     agentConversations: [],
     systemMessages: [],
@@ -84,6 +85,7 @@ export function loadDb() {
     cache.reports = cache.reports || []
     cache.chatPrefs = cache.chatPrefs || []
     cache.chatClears = cache.chatClears || []
+    cache.auditLogs = cache.auditLogs || []
     cache.feedback = cache.feedback || []
     cache.agentConversations = cache.agentConversations || []
     cache.systemMessages = cache.systemMessages || []
