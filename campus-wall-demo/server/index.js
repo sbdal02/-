@@ -22,7 +22,7 @@ function loadEnv() {
   return env
 }
 
-const env = loadEnv()
+const env = { ...loadEnv(), ...process.env }
 Object.assign(process.env, env)
 const DEEPSEEK_API_KEY = env.DEEPSEEK_API_KEY || ''
 const DEEPSEEK_BASE_URL = env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com'

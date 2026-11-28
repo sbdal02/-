@@ -1,0 +1,24 @@
+name: tuzhiyuan
+
+services:
+  campus-wall:
+    build: .
+    image: tuzhiyuan-campus-wall:1.0.0
+    container_name: campus-wall
+    restart: unless-stopped
+    env_file:
+      - server/.env
+    ports:
+      - "3001:3001"
+    volumes:
+      - campus-data:/app/server/data
+      - campus-uploads:/app/server/uploads
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  campus-data:
+  campus-uploads:

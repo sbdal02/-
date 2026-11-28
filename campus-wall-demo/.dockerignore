@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+dist
+release.tgz
+README.md
+src
+index.html
+vite.config.js
+server/.env
+server/.env.example
+server/data/db.json
+server/uploads/*.jpg
+server/uploads/*.jpeg
+server/uploads/*.png
+server/uploads/*.webp
+server/scripts-friend-flow-test.cjs
