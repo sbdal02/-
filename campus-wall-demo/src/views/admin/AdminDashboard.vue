@@ -33,7 +33,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h1>运营概览</h1>
-        <p>吐鲁番职业技术学院 · 实时统计 · 单校租户</p>
+        <p>吐鲁番 · 校园版 · 实时统计 · 单校租户</p>
       </div>
       <button class="refresh" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '刷新' }}</button>
     </div>

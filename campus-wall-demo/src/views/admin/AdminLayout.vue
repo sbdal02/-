@@ -27,9 +27,9 @@ const title = computed(() => route.meta.title || '管理后台')
   <div class="admin">
     <aside class="side">
       <div class="brand">
-        <div class="mark">吐</div>
+        <div class="mark">火</div>
         <div>
-          <strong>吐职院校园墙</strong>
+          <strong>火洲校园墙</strong>
           <span>审核与管理后台</span>
         </div>
       </div>
@@ -58,7 +58,7 @@ const title = computed(() => route.meta.title || '管理后台')
 
       <div class="side-foot">
         <router-link to="/m/home" class="back-link">← 返回学生端</router-link>
-        <p>吐职院校园墙 · 管理后台</p>
+        <p>火洲校园墙 · 管理后台</p>
       </div>
     </aside>
 

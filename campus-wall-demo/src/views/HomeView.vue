@@ -58,7 +58,7 @@ function openSearch() {
         </button>
       </div>
       <div class="top-title">
-        <strong>吐职院校园墙</strong>
+        <strong>火洲校园墙</strong>
         <span>{{ currentUser.school }}</span>
       </div>
       <div class="tools">

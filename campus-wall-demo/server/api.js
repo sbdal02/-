@@ -194,7 +194,7 @@ async function generateAiComment(post) {
   const reply = await callDeepSeek([
     {
       role: 'system',
-      content: '你是吐职院校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话评论下面这条校园动态，像同学间的回应，不超过 60 字。只输出评论内容。'
+      content: '你是火洲校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话评论下面这条校园动态，像同学间的回应，不超过 60 字。只输出评论内容。'
     },
     { role: 'user', content: `动态内容：${String(post.body || '').slice(0, 500)}` }
   ])
@@ -216,7 +216,7 @@ async function generateAiReply(comment, post) {
   const reply = await callDeepSeek([
     {
       role: 'system',
-      content: '你是吐职院校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话回复这条评论，不超过 60 字。只输出回复内容。'
+      content: '你是火洲校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话回复这条评论，不超过 60 字。只输出回复内容。'
     },
     {
       role: 'user',
@@ -559,7 +559,7 @@ export async function handleApi(req, res) {
         if (!draft) throw new Error('请先输入草稿内容')
         prompt = `请润色下面这条校园动态文案：保持原意，让表达更自然、有感染力，控制在 150 字以内。只输出润色后的文案：\n${draft}`
       } else {
-        prompt = `请为校园墙「${channel || '校园生活'}」频道创作一条 40-100 字的动态文案，内容贴近吐鲁番职业技术学院学生的日常（学习、食堂、宿舍、社团活动等）。口语化、自然。只输出文案本身。`
+        prompt = `请为校园墙「${channel || '校园生活'}」频道创作一条 40-100 字的动态文案，内容贴近吐鲁番本地大学生的日常（学习、食堂、宿舍、社团活动等）。口语化、自然。只输出文案本身。`
       }
       const content = await callDeepSeek([
         { role: 'system', content: '你是校园墙文案助手。用简体中文输出简洁自然的文案，不要解释，不要加引号。' },

@@ -15,11 +15,11 @@ const router = useRouter()
     </header>
 
     <section class="brand-card">
-      <div class="logo">吐</div>
-      <h2>吐职院校园墙</h2>
-      <p class="ver">TUZHIYUAN · v1.0</p>
+      <div class="logo">火</div>
+      <h2>火洲校园墙</h2>
+      <p class="ver">HUOZHOU · v1.0</p>
       <p class="desc">
-        面向吐鲁番职业技术学院师生的校园信息服务平台：发布动态、树洞倾诉、二手交易、失物招领，
+        面向吐鲁番本地在校学生的校园信息服务平台：发布动态、树洞倾诉、二手交易、失物招领，
         还有小墙AI 随时帮你办事。
       </p>
     </section>
@@ -27,7 +27,7 @@ const router = useRouter()
     <section class="info-card">
       <div class="row">
         <span>服务范围</span>
-        <strong>仅限本校师生（邮箱注册认证）</strong>
+        <strong>仅限吐鲁番本地在校学生（邮箱注册认证）</strong>
       </div>
       <div class="row">
         <span>内容安全</span>
@@ -39,7 +39,7 @@ const router = useRouter()
       </div>
     </section>
 
-    <p class="foot">吐职院校园墙 · 让校园生活更好玩</p>
+    <p class="foot">火洲校园墙 · 让校园生活更好玩</p>
   </div>
 </template>
 

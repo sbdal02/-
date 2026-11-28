@@ -3,7 +3,7 @@ import { onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { pushToast, loginWithEmail, registerWithEmail } from '../store'
 import { api } from '../api'
-import logoUrl from '../assets/logo.png'
+
 
 const router = useRouter()
 const mode = ref('login')
@@ -136,11 +136,11 @@ async function doReset() {
 
     <div class="brand">
       <div class="brand-mark">
-        <img :src="logoUrl" alt="吐鲁番职业技术学院校徽" />
+        <span>火</span>
       </div>
       <div class="brand-text">
-        <strong>吐职院校园墙</strong>
-        <span>吐鲁番职业技术学院 · 校内版</span>
+        <strong>火洲校园墙</strong>
+        <span>吐鲁番 · 校园版</span>
       </div>
     </div>
 
@@ -208,7 +208,7 @@ async function doReset() {
         </button>
       </template>
 
-      <p class="foot">仅限吐鲁番职业技术学院师生使用</p>
+      <p class="foot">仅限吐鲁番本地在校学生使用</p>
     </div>
   </div>
 </template>
@@ -219,9 +219,10 @@ async function doReset() {
   min-height: 100%;
   padding: 26px 22px;
   background:
-    linear-gradient(180deg, rgba(7, 26, 23, 0.58) 0%, rgba(7, 26, 23, 0.78) 100%),
-    url('/uploads/campus/school-front.jpg') center / cover no-repeat,
-    #0c2f2d;
+    radial-gradient(120% 78% at 8% -6%, rgba(56, 189, 248, 0.32) 0%, rgba(13, 148, 136, 0) 56%),
+    radial-gradient(92% 66% at 104% 14%, rgba(110, 231, 215, 0.26) 0%, rgba(13, 148, 136, 0) 62%),
+    radial-gradient(130% 95% at 46% 108%, rgba(20, 184, 166, 0.36) 0%, rgba(12, 47, 45, 0) 68%),
+    linear-gradient(168deg, #0a2f2c 0%, #0d3f3a 44%, #061e1c 100%);
   color: #eafaf7;
   overflow: hidden;
   display: flex;
@@ -240,18 +241,14 @@ async function doReset() {
   height: 38px;
   flex: none;
   border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
+  background: linear-gradient(145deg, #5eead4, #0d9488 56%, #38bdf8);
+  box-shadow: 0 6px 16px rgba(45, 212, 191, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.brand-mark img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
 }
 
 .brand-text {

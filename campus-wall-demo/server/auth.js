@@ -67,7 +67,7 @@ export async function register({ email, password, nickname, college, major }) {
     passwordHash,
     nickname: String(nickname || mail.split('@')[0]).slice(0, 20),
     avatar: String(nickname || '同').slice(0, 1),
-    school: '吐鲁番职业技术学院',
+    school: '吐鲁番 · 校园版',
     college: String(college || ''),
     major: String(major || ''),
     grade: '',
@@ -77,7 +77,7 @@ export async function register({ email, password, nickname, college, major }) {
     createdAt: Date.now()
   }
   db.users.push(user)
-  notify(db, user.id, 'welcome', '欢迎加入吐职院校园墙', `你好，${user.nickname}！欢迎加入吐职院校园墙。完善个人资料、发布第一条动态，和同学一起玩转校园吧。`)
+  notify(db, user.id, 'welcome', '欢迎加入火洲校园墙', `你好，${user.nickname}！欢迎加入火洲校园墙。完善个人资料、发布第一条动态，和同学一起玩转校园吧。`)
   const token = issueToken(db, user.id)
   saveDb()
   return { token, user: publicUser(user) }

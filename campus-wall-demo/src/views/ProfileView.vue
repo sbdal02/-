@@ -28,7 +28,7 @@ async function logout() {
 }
 
 function openMap() {
-  const keyword = encodeURIComponent(currentUser.school || '吐鲁番职业技术学院')
+  const keyword = encodeURIComponent('吐鲁番')
   window.open(`https://uri.amap.com/search?keyword=${keyword}`, '_blank')
 }
 
@@ -109,7 +109,7 @@ function openMap() {
     </section>
 
     <button class="logout" @click="logout">退出登录</button>
-    <p class="version">吐职院校园墙 v1.0</p>
+    <p class="version">火洲校园墙 v1.0</p>
 
   </div>
 </template>

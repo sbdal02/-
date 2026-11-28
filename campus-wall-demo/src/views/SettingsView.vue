@@ -16,7 +16,7 @@ const groups = [
     items: [
       { name: '深色模式', path: '/m/theme' },
       { name: '用户协议', path: '/m/rules' },
-      { name: '关于吐职院校园墙', path: '/m/about' },
+      { name: '关于火洲校园墙', path: '/m/about' },
       { name: '意见反馈', path: '/m/feedback' }
     ]
   }

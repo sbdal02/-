@@ -327,7 +327,7 @@ function submitReport() {
         </div>
       </div>
 
-      <p class="timestamp">吐鲁番职业技术学院</p>
+      <p class="timestamp">吐鲁番 · 校园版</p>
       <p v-if="post.visibility === 'private'" class="vis-note">私密 · 仅自己可见</p>
       <p v-else-if="post.visibility === 'friends'" class="vis-note">仅好友可见</p>
 

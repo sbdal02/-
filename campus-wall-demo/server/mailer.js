@@ -31,10 +31,10 @@ export async function sendVerifyCode(email, code, purpose = '注册验证') {
   await tx.sendMail({
     from,
     to: email,
-    subject: `吐职院校园 · ${purpose}验证码`,
+    subject: `火洲校园 · ${purpose}验证码`,
     text: `你的验证码是 ${code}，10 分钟内有效。如果不是本人操作，请忽略本邮件。`,
     html: `<div style="font-family:system-ui;padding:24px;background:#f4fafa">
-      <h2 style="color:#0d6f68">吐职院校园 · ${purpose}</h2>
+      <h2 style="color:#0d6f68">火洲校园 · ${purpose}</h2>
       <p>你的验证码是：</p>
       <p style="font-size:28px;font-weight:800;letter-spacing:6px;color:#0d6f68">${code}</p>
       <p style="color:#666;font-size:13px">10 分钟内有效。如果不是本人操作，请忽略本邮件。</p>

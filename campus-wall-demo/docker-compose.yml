@@ -1,9 +1,9 @@
-name: tuzhiyuan
+name: huozhou
 
 services:
   campus-wall:
     build: .
-    image: tuzhiyuan-campus-wall:1.0.0
+    image: huozhou-campus-wall:1.0.0
     container_name: campus-wall
     restart: unless-stopped
     env_file:

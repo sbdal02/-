@@ -95,7 +95,7 @@ const scenarios = [
   { key: 'lost', name: '失物招领', desc: '丢了东西？发一句话，我来帮你找。', tone: 'coral', icon: 'M13 5l4 4-4 4M9 5l-4 4 4 4M5 5v14h14V5' },
   { key: 'study', name: '学习互助', desc: '学习方法、考试安排、论文写作，都能聊。', tone: 'sky', icon: 'M12 5v14M5 12h14' },
   { key: 'treehole', name: '树洞安全', desc: '情绪出口，内容加密保护，敏感时有人工兜底。', tone: 'violet', icon: 'M12 3l8 4v5c0 5-3.5 8.4-8 9-4.5-.6-8-4-8-9V7z' },
-  { key: 'service', name: '校园百事通', desc: '学院地址、公交、奖学金、办事窗口，一句话查询。', tone: 'mint', icon: 'M13 5l4 4-4 4M9 5l-4 4 4 4M5 5v14h14V5' }
+  { key: 'service', name: '校园百事通', desc: '校园周边、公交、办事窗口，一句话查询。', tone: 'mint', icon: 'M13 5l4 4-4 4M9 5l-4 4 4 4M5 5v14h14V5' }
 ]
 
 const defaultSuggest = [

@@ -68,7 +68,7 @@ function timeText(ts) {
       <button class="nav-action" @click="markAllRead">全部已读</button>
     </header>
 
-    <p class="guard-tip">官方通知 · 账号安全与平台消息，由吐职院校园墙团队发出</p>
+    <p class="guard-tip">官方通知 · 账号安全与平台消息，由火洲校园墙团队发出</p>
 
     <div v-if="loading" class="empty">加载中…</div>
     <div v-else-if="!messages.length" class="empty">

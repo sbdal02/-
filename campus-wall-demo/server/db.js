@@ -139,7 +139,7 @@ export function publicUser(user) {
     email: user.email,
     nickname: user.nickname,
     avatar: user.avatar || user.nickname?.slice(0, 1) || '同',
-    school: user.school || '吐鲁番职业技术学院',
+    school: user.school || '吐鲁番 · 校园版',
     college: user.college || '',
     major: user.major || '',
     grade: user.grade || '',

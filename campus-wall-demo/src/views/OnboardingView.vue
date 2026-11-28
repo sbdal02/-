@@ -43,7 +43,7 @@ async function submit() {
   loading.value = true
   try {
     await saveProfile({ ...form.value })
-    pushToast('资料已保存，欢迎来到吐职院校园墙')
+    pushToast('资料已保存，欢迎来到火洲校园墙')
     router.replace('/m/home')
   } catch (error) {
     pushToast(error.message || '保存失败，请稍后重试', 'error')
@@ -56,9 +56,9 @@ async function submit() {
 <template>
   <div class="onboarding">
     <header class="head">
-      <div class="mark">吐</div>
+      <div class="mark">火</div>
       <div>
-        <p class="kicker">WELCOME TO TUZHIYUAN</p>
+        <p class="kicker">WELCOME TO HUOZHOU</p>
         <h1>完善资料，<br />让同学认识你。</h1>
       </div>
     </header>
@@ -102,7 +102,7 @@ async function submit() {
       </label>
 
       <button class="submit" :disabled="loading" @click="submit">
-        {{ loading ? '保存中…' : '进入吐职院校园墙' }}
+        {{ loading ? '保存中…' : '进入火洲校园墙' }}
       </button>
       <p class="tip">资料仅用于校内身份展示，不会公开你的学号。</p>
     </section>
