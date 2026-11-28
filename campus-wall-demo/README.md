@@ -71,26 +71,30 @@ src/
 - 全部列表与统计均来自后端真实数据，空状态不填充假数据。
 - 本地运行：配置 `server/.env` 后执行 `npm run build && npm run server`，访问 `http://127.0.0.1:3001`。
 
-## 部署（Docker，单端口 3001）
+## 部署（已上线：systemd + Node，单端口 3001）
 
-服务器需已安装 Docker 与 Compose 插件，安全组放行 3001。
+线上环境：Ubuntu 24.04 / 2 核 2G / 公网 `120.46.219.79`，系统预装 Node v22，无需 Docker。
+
+- 代码 `/opt/tuzhiyuan`，服务 `campus-wall`（systemd，开机自启、崩溃自动重启）
+- 对外端口 `3001`，云安全组放行 22、3001
+- 数据 `/opt/tuzhiyuan/server/data/db.json`，图片 `/opt/tuzhiyuan/server/uploads`
+- 密钥 `/opt/tuzhiyuan/server/.env`（600 权限，不入仓库）
 
 ```bash
-# 1. 上传代码（本地执行，排除依赖与测试数据）
-tar -czf release.tgz --exclude=node_modules --exclude=dist --exclude=release.tgz \
-  --exclude=server/data/db.json --exclude='server/uploads/*.jpg' --exclude='server/uploads/*.png' .
-scp release.tgz root@服务器IP:/opt/tuzhiyuan/
-ssh root@服务器IP "mkdir -p /opt/tuzhiyuan && cd /opt/tuzhiyuan && tar -xzf release.tgz"
+# 本地打包（排除依赖、构建产物、测试库、密钥、用户上传图）
+tar -czf release.tgz --exclude=node_modules --exclude=dist --exclude=server/.env \
+  --exclude=server/data/db.json --exclude='./server/uploads/[0-9]*' .
+scp release.tgz root@120.46.219.79:/opt/
 
-# 2. 服务器上配置 server/.env（密钥只在服务器保留，不进镜像）
-# 3. 构建并启动
-cd /opt/tuzhiyuan && docker compose up -d --build
+# 服务器解压、构建、重启
+ssh root@120.46.219.79 "cd /opt/tuzhiyuan && tar -xzf /opt/release.tgz && \
+  npm ci --include=dev --registry=https://registry.npmmirror.com && npm run build && \
+  npm prune --omit=dev && systemctl restart campus-wall && rm -f /opt/release.tgz"
 
-# 4. 验证
-curl http://127.0.0.1:3001/api/health
+systemctl status campus-wall
+journalctl -u campus-wall -f
 ```
 
-- 数据持久化：`campus-data` 卷存 `db.json`，`campus-uploads` 卷存用户图片；删容器不丢数据。
-- 首次启动为空库，用管理员邮箱 `2762992512@qq.com` 注册即自动获得管理员权限。
-- 更新版本：重新上传代码后 `docker compose up -d --build`。
-- 备份：`docker cp campus-wall:/app/server/data/db.json ./db-$(date +%F).json`，图片卷同理。
+- 首次启动为空库，用 `2762992512@qq.com` 注册即自动成为管理员。
+- 备份：`ssh root@120.46.219.79 "cp /opt/tuzhiyuan/server/data/db.json /root/db-\$(date +%F).json"`。
+- 需要容器化时，仓库内 `Dockerfile` 与 `docker-compose.yml` 可直接使用。

@@ -8,3 +8,5 @@ backups/
 *.tar.gz
 *.zip
 *.log
+.deploy/
+*.tgz
