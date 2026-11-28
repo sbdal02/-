@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import TabBar from './components/TabBar.vue'
 import ToastHost from './components/ToastHost.vue'
@@ -8,7 +8,28 @@ import { refreshUnread, restoreSession } from './store'
 const route = useRoute()
 const isAdmin = computed(() => route.meta.layout === 'admin')
 const showTab = computed(() => Boolean(route.meta.tab))
+const tabHidden = ref(false)
+const screenBodyRef = ref(null)
 let unreadTimer = null
+let lastScrollTop = 0
+let scrollRaf = 0
+
+function onScreenScroll() {
+  if (!showTab.value || scrollRaf) return
+  scrollRaf = window.requestAnimationFrame(() => {
+    scrollRaf = 0
+    const el = screenBodyRef.value
+    if (!el) return
+    const current = el.scrollTop
+    const delta = current - lastScrollTop
+    if (delta > 8 && current > 80) {
+      tabHidden.value = true
+    } else if (delta < -8 || current < 40) {
+      tabHidden.value = false
+    }
+    lastScrollTop = current
+  })
+}
 
 onMounted(() => {
   restoreSession()
@@ -22,6 +43,11 @@ watch(
   () => route.path,
   () => {
     refreshUnread()
+    tabHidden.value = false
+    lastScrollTop = 0
+    nextTick(() => {
+      if (screenBodyRef.value) screenBodyRef.value.scrollTop = 0
+    })
   }
 )
 
@@ -29,6 +55,10 @@ onBeforeUnmount(() => {
   if (unreadTimer) {
     window.clearInterval(unreadTimer)
     unreadTimer = null
+  }
+  if (scrollRaf) {
+    window.cancelAnimationFrame(scrollRaf)
+    scrollRaf = 0
   }
 })
 </script>
@@ -39,7 +69,7 @@ onBeforeUnmount(() => {
   </div>
   <div v-else class="stage">
     <div class="app-shell">
-      <div class="screen-body" :class="{ 'with-tab': showTab }">
+      <div ref="screenBodyRef" class="screen-body" :class="{ 'with-tab': showTab }" @scroll.passive="onScreenScroll">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
@@ -47,7 +77,7 @@ onBeforeUnmount(() => {
         </router-view>
       </div>
 
-      <TabBar v-if="showTab" />
+      <TabBar v-if="showTab" :class="{ 'is-hidden': tabHidden }" />
     </div>
   </div>
   <ToastHost />

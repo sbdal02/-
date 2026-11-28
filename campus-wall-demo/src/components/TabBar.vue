@@ -78,6 +78,14 @@ function isActive(key) {
     0 12px 32px rgba(9, 42, 40, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
   z-index: 20;
+  will-change: transform, opacity;
+  transition: transform 0.28s cubic-bezier(0.22, 0.9, 0.3, 1), opacity 0.22s ease;
+}
+
+.tabbar.is-hidden {
+  transform: translateY(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tab {
