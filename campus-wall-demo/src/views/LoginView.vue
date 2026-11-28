@@ -145,7 +145,7 @@ async function doReset() {
     </div>
 
     <div class="hero">
-      <h1>回到<br />校园里。</h1>
+      <h1>有事，<br />上墙说。</h1>
       <p class="sub">发帖、找失物、逛二手，<br />都能被同学看到。</p>
     </div>
 
@@ -278,10 +278,17 @@ async function doReset() {
 
 
 .hero h1 {
-  font-size: 40px;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  position: relative;
+  font-size: 42px;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
   font-weight: 800;
+  background: linear-gradient(112deg, #ffffff 4%, #eafffb 32%, #8ef0e2 66%, #45c8da 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 10px 26px rgba(13, 148, 136, 0.32));
 }
 
 .sub {
