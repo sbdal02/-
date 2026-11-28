@@ -27,10 +27,39 @@ function notify(db, userId, type, title, body) {
   })
 }
 
-function issueToken(db, userId) {
+function issueToken(db, userId, device = {}) {
   const token = randomBytes(24).toString('hex')
-  db.sessions[token] = { userId, createdAt: Date.now() }
+  db.sessions[token] = {
+    userId,
+    createdAt: Date.now(),
+    deviceId: String(device.id || '').slice(0, 64),
+    deviceName: String(device.name || '').slice(0, 60),
+    lastSeenAt: Date.now(),
+    trusted: false
+  }
+  pruneSessions(db, userId)
   return token
+}
+
+function pruneSessions(db, userId) {
+  const entries = Object.entries(db.sessions || {}).filter(([, s]) => s.userId === userId)
+  if (entries.length <= 10) return
+  entries.sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0))
+  entries
+    .slice(0, entries.length - 10)
+    .filter(([, s]) => !s.trusted)
+    .forEach(([token]) => {
+      delete db.sessions[token]
+    })
+}
+
+function assertDeviceAllowed(db, userId, device) {
+  const deviceId = device && device.id
+  if (!deviceId) return
+  const blocked = (db.blockedDevices || []).some((b) => b.userId === userId && b.deviceId === deviceId)
+  if (blocked) {
+    throw Object.assign(new Error('该设备已被限制登录，请换用其他设备或联系管理员'), { status: 403 })
+  }
 }
 
 export function getUserByToken(token) {
@@ -38,6 +67,7 @@ export function getUserByToken(token) {
   const db = loadDb()
   const session = db.sessions[token]
   if (!session) return null
+  session.lastSeenAt = Date.now()
   return db.users.find((u) => u.id === session.userId) || null
 }
 
@@ -53,7 +83,7 @@ function applyAdmin(user) {
   }
 }
 
-export async function register({ email, password, nickname, college, major }) {
+export async function register({ email, password, nickname, college, major, device }) {
   const mail = normalizeEmail(email)
   if (!EMAIL_RE.test(mail)) throw new Error('邮箱格式不正确')
   if (!password || password.length < 6) throw new Error('密码至少 6 位')
@@ -78,12 +108,12 @@ export async function register({ email, password, nickname, college, major }) {
   }
   db.users.push(user)
   notify(db, user.id, 'welcome', '欢迎加入火洲校园墙', `你好，${user.nickname}！欢迎加入火洲校园墙。完善个人资料、发布第一条动态，和同学一起玩转校园吧。`)
-  const token = issueToken(db, user.id)
+  const token = issueToken(db, user.id, device)
   saveDb()
   return { token, user: publicUser(user) }
 }
 
-export async function login({ email, password }) {
+export async function login({ email, password, device }) {
   const mail = normalizeEmail(email)
   const db = loadDb()
   const user = db.users.find((u) => u.email === mail)
@@ -93,7 +123,12 @@ export async function login({ email, password }) {
   if (user.disabled) throw new Error('该账号已被管理员禁用')
   applyAdmin(user)
   if (!user.uid) user.uid = generateUid(db)
-  const token = issueToken(db, user.id)
+  assertDeviceAllowed(db, user.id, device)
+  const knownDevice = Object.values(db.sessions || {}).some((s) => s.userId === user.id && s.deviceId === (device && device.id))
+  const token = issueToken(db, user.id, device)
+  if (!knownDevice && Object.values(db.sessions || {}).filter((s) => s.userId === user.id).length > 1) {
+    notify(db, user.id, 'security', '新设备登录提醒', `你的账号在「${(device && device.name) || '未知设备'}」登录。如果这不是你本人操作，请到「设置 - 登录设备管理」退出该设备并修改密码。`)
+  }
   saveDb()
   return { token, user: publicUser(user) }
 }
@@ -103,6 +138,115 @@ export function logout(token) {
   const db = loadDb()
   delete db.sessions[token]
   saveDb()
+}
+
+function sessionsOf(db, userId) {
+  return Object.entries(db.sessions || {}).filter(([, s]) => s.userId === userId)
+}
+
+function dropDeviceSessions(db, userId, deviceId, keepToken) {
+  Object.entries(db.sessions || {}).forEach(([token, s]) => {
+    if (s.userId !== userId) return
+    if ((s.deviceId || '') !== deviceId) return
+    if (token === keepToken) return
+    delete db.sessions[token]
+  })
+}
+
+export function listDevices(user, currentToken) {
+  const db = loadDb()
+  const map = new Map()
+  for (const [token, s] of sessionsOf(db, user.id)) {
+    const key = s.deviceId || `legacy-${token.slice(0, 8)}`
+    const hit = map.get(key)
+    const isCurrent = token === currentToken
+    if (!hit) {
+      map.set(key, {
+        id: key,
+        name: s.deviceName || '未知设备',
+        createdAt: s.createdAt || 0,
+        lastSeenAt: s.lastSeenAt || s.createdAt || 0,
+        trusted: Boolean(s.trusted),
+        current: isCurrent
+      })
+    } else {
+      hit.lastSeenAt = Math.max(hit.lastSeenAt, s.lastSeenAt || 0)
+      hit.trusted = hit.trusted || Boolean(s.trusted)
+      hit.current = hit.current || isCurrent
+    }
+  }
+  return {
+    devices: [...map.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt),
+    blocked: (db.blockedDevices || [])
+      .filter((b) => b.userId === user.id)
+      .map((b) => ({ id: b.deviceId, name: b.deviceName || '未知设备', at: b.createdAt })),
+    limit: 10
+  }
+}
+
+export function setDeviceTrust(user, deviceId, trusted, currentToken) {
+  const db = loadDb()
+  const id = String(deviceId || '')
+  let found = false
+  Object.values(db.sessions || {}).forEach((s) => {
+    if (s.userId === user.id && (s.deviceId || '') === id) {
+      s.trusted = Boolean(trusted)
+      found = true
+    }
+  })
+  if (!found) throw new Error('设备不存在或已下线')
+  saveDb()
+  return listDevices(user, currentToken)
+}
+
+export function removeDevice(user, deviceId, currentToken) {
+  const db = loadDb()
+  const id = String(deviceId || '')
+  const current = db.sessions[currentToken]
+  if (current && (current.deviceId || '') === id) throw new Error('当前设备请使用退出登录')
+  dropDeviceSessions(db, user.id, id, currentToken)
+  saveDb()
+  return listDevices(user, currentToken)
+}
+
+export function blockDevice(user, deviceId, currentToken) {
+  const db = loadDb()
+  const id = String(deviceId || '')
+  if (!id) throw new Error('设备不存在')
+  const current = db.sessions[currentToken]
+  if (current && (current.deviceId || '') === id) throw new Error('不能拉黑当前使用的设备')
+  const hit = sessionsOf(db, user.id).find(([, s]) => (s.deviceId || '') === id)
+  if (!hit) throw new Error('设备不存在或已下线')
+  db.blockedDevices = db.blockedDevices || []
+  if (!db.blockedDevices.some((b) => b.userId === user.id && b.deviceId === id)) {
+    db.blockedDevices.push({
+      userId: user.id,
+      deviceId: id,
+      deviceName: String(hit[1].deviceName || '').slice(0, 60),
+      createdAt: Date.now()
+    })
+  }
+  dropDeviceSessions(db, user.id, id, currentToken)
+  saveDb()
+  return listDevices(user, currentToken)
+}
+
+export function unblockDevice(user, deviceId, currentToken) {
+  const db = loadDb()
+  db.blockedDevices = (db.blockedDevices || []).filter(
+    (b) => !(b.userId === user.id && b.deviceId === String(deviceId || ''))
+  )
+  saveDb()
+  return listDevices(user, currentToken)
+}
+
+export function removeOtherDevices(user, currentToken) {
+  const db = loadDb()
+  Object.keys(db.sessions || {}).forEach((token) => {
+    if (db.sessions[token].userId === user.id && token !== currentToken) delete db.sessions[token]
+  })
+  saveDb()
+  return listDevices(user, currentToken)
 }
 
 export function updateProfile(user, payload) {

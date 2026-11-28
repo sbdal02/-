@@ -1,3 +1,5 @@
+import { devicePayload, getDeviceId } from './device'
+
 const TOKEN_KEY = 'qh_token'
 
 export function getToken() {
@@ -10,7 +12,7 @@ export function setToken(token) {
 }
 
 async function request(path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  const headers = { 'Content-Type': 'application/json', 'X-Device-Id': getDeviceId() }
   const token = getToken()
   if (auth && token) headers.Authorization = `Bearer ${token}`
   const resp = await fetch(path, {
@@ -24,9 +26,15 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 export const api = {
-  register: (payload) => request('/api/auth/register', { method: 'POST', body: payload, auth: false }),
-  login: (payload) => request('/api/auth/login', { method: 'POST', body: payload, auth: false }),
+  register: (payload) => request('/api/auth/register', { method: 'POST', body: { ...payload, device: devicePayload() }, auth: false }),
+  login: (payload) => request('/api/auth/login', { method: 'POST', body: { ...payload, device: devicePayload() }, auth: false }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
+  devices: () => request('/api/me/devices'),
+  trustDevice: (id, trusted) => request(`/api/me/devices/${encodeURIComponent(id)}/trust`, { method: 'PUT', body: { trusted } }),
+  blockDevice: (id) => request(`/api/me/devices/${encodeURIComponent(id)}/block`, { method: 'POST' }),
+  removeDevice: (id) => request(`/api/me/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  unblockDevice: (id) => request('/api/me/devices/unblock', { method: 'POST', body: { id } }),
+  logoutOtherDevices: () => request('/api/me/devices/logout-others', { method: 'POST' }),
   me: () => request('/api/auth/me'),
   sendCode: (payload) => request('/api/auth/send-code', { method: 'POST', body: payload, auth: false }),
   resetPassword: (payload) => request('/api/auth/reset-password', { method: 'POST', body: payload, auth: false }),

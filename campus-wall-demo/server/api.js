@@ -11,7 +11,13 @@ import {
   requestCode,
   resetPassword,
   updateProfile,
-  changePassword
+  changePassword,
+  listDevices,
+  setDeviceTrust,
+  removeDevice,
+  blockDevice,
+  unblockDevice,
+  removeOtherDevices
 } from './auth.js'
 import { textToSpeech, speechToText } from './voice.js'
 import { callDeepSeek } from './llm.js'
@@ -349,6 +355,42 @@ export async function handleApi(req, res) {
     if (path === '/api/auth/logout' && method === 'POST') {
       logout(tokenFromRequest(req))
       json(res, { ok: true })
+      return true
+    }
+
+    if (path === '/api/me/devices' && method === 'GET') {
+      const user = requireUser(req)
+      json(res, listDevices(user, tokenFromRequest(req)))
+      return true
+    }
+
+    if (path === '/api/me/devices/logout-others' && method === 'POST') {
+      const user = requireUser(req)
+      json(res, removeOtherDevices(user, tokenFromRequest(req)))
+      return true
+    }
+
+    if (path === '/api/me/devices/unblock' && method === 'POST') {
+      const user = requireUser(req)
+      json(res, unblockDevice(user, body.id, tokenFromRequest(req)))
+      return true
+    }
+
+    if (parts[1] === 'me' && parts[2] === 'devices' && parts[3] && parts[4] === 'trust' && method === 'PUT') {
+      const user = requireUser(req)
+      json(res, setDeviceTrust(user, parts[3], body.trusted, tokenFromRequest(req)))
+      return true
+    }
+
+    if (parts[1] === 'me' && parts[2] === 'devices' && parts[3] && parts[4] === 'block' && method === 'POST') {
+      const user = requireUser(req)
+      json(res, blockDevice(user, parts[3], tokenFromRequest(req)))
+      return true
+    }
+
+    if (parts[1] === 'me' && parts[2] === 'devices' && parts[3] && parts.length === 4 && method === 'DELETE') {
+      const user = requireUser(req)
+      json(res, removeDevice(user, parts[3], tokenFromRequest(req)))
       return true
     }
 

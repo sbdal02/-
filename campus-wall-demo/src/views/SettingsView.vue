@@ -12,6 +12,7 @@ const groups = computed(() => [
     title: t('settings.account'),
     items: [
       { name: t('settings.accountSecurity'), path: '/m/settings/account' },
+      { name: '登录设备管理', path: '/m/settings/devices' },
       { name: t('settings.privacy'), path: '/m/privacy' }
     ]
   },
