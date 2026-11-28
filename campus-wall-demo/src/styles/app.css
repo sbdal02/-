@@ -220,3 +220,21 @@ ul {
   transform: translateY(18px);
   opacity: 0;
 }
+img[loading='lazy'] {
+  animation: img-reveal 0.32s ease both;
+}
+
+@keyframes img-reveal {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  img[loading='lazy'] {
+    animation: none;
+  }
+}

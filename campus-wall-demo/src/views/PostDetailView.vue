@@ -362,7 +362,7 @@ function submitReport() {
           </div>
           <p v-html="renderBody(item.body)"></p>
           <div v-if="item.images && item.images.length" class="c-images">
-            <img v-for="(img, i) in item.images" :key="i" :src="img" alt="评论图片" @click.stop="previewImg = img" />
+            <img v-for="(img, i) in item.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="previewImg = img" />
           </div>
           <div class="c-actions">
             <span>♡ {{ item.likes }}</span>
@@ -389,7 +389,7 @@ function submitReport() {
                   <span v-html="renderBody(reply.body)"></span>
                 </p>
                 <div v-if="reply.images && reply.images.length" class="c-images">
-                  <img v-for="(img, i) in reply.images" :key="i" :src="img" alt="评论图片" @click.stop="previewImg = img" />
+                  <img v-for="(img, i) in reply.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="previewImg = img" />
                 </div>
                 <div class="c-actions">
                   <button class="c-act" @click="startReply(reply, item.id)">回复</button>

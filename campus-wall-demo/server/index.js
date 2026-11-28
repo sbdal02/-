@@ -1,5 +1,6 @@
 import http from 'node:http'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, statSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, extname } from 'node:path'
 import { handleApi } from './api.js'
@@ -328,6 +329,9 @@ const MIME = {
   '.woff2': 'font/woff2'
 }
 
+const TEXT_EXT = new Set(['.html', '.js', '.css', '.json', '.svg'])
+const gzipCache = new Map()
+
 function serveStatic(req, res) {
   if (req.method !== 'GET' || !existsSync(distDir)) {
     json(res, { error: 'Not Found' }, 404)
@@ -349,12 +353,50 @@ function serveStatic(req, res) {
     filePath = join(distDir, 'index.html')
   }
   try {
-    const content = readFileSync(filePath)
+    const stat = statSync(filePath)
+    const ext = extname(filePath).toLowerCase()
+    const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`
     const isUpload = baseDir === uploadsDir
-    res.writeHead(200, {
-      'Content-Type': MIME[extname(filePath)] || 'application/octet-stream',
-      'Cache-Control': isUpload ? 'public, max-age=86400' : 'no-cache, must-revalidate'
-    })
+    const isHashed = filePath.startsWith(join(distDir, 'assets'))
+    res.setHeader('ETag', etag)
+    res.setHeader('Last-Modified', stat.mtime.toUTCString())
+    res.setHeader(
+      'Cache-Control',
+      isUpload
+        ? 'public, max-age=2592000'
+        : isHashed
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache'
+    )
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag })
+      res.end()
+      return
+    }
+    let content = readFileSync(filePath)
+    let encoding = null
+    if (
+      TEXT_EXT.has(ext) &&
+      content.length > 1024 &&
+      /\bgzip\b/i.test(req.headers['accept-encoding'] || '')
+    ) {
+      const cacheKey = `${filePath}:${stat.mtimeMs}`
+      let gz = gzipCache.get(cacheKey)
+      if (!gz) {
+        gz = gzipSync(content, { level: 6 })
+        if (gzipCache.size > 60) gzipCache.clear()
+        gzipCache.set(cacheKey, gz)
+      }
+      content = gz
+      encoding = 'gzip'
+    }
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Content-Length': content.length,
+      Vary: 'Accept-Encoding'
+    }
+    if (encoding) headers['Content-Encoding'] = encoding
+    res.writeHead(200, headers)
     res.end(content)
   } catch {
     json(res, { error: 'Not Found' }, 404)

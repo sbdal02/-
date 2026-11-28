@@ -508,7 +508,7 @@ onMounted(async () => {
       <template v-for="message in messages" :key="message.id">
         <div v-if="message.role === 'user'" class="msg user">
           <div v-if="message.type === 'image'" class="bubble image-bubble">
-            <img :src="message.url" alt="图片" class="chat-image" />
+            <img :src="message.url" alt="图片" class="chat-image" loading="lazy" decoding="async" />
           </div>
           <div v-else class="bubble">{{ message.text }}</div>
         </div>
