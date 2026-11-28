@@ -7,6 +7,7 @@ import { compressImage } from '../image'
 import { i18n } from '../i18n'
 import { wallStyle } from '../wallpaper'
 import { PROVIDER_PRESETS } from '../agentProviders'
+import aiBotUrl from '../assets/ai-bot.png'
 
 const router = useRouter()
 const route = useRoute()
@@ -567,7 +568,7 @@ onMounted(async () => {
       </div>
 
       <div class="msg agent">
-        <span class="avatar">✦</span>
+        <span class="avatar"><img :src="aiBotUrl" alt="小墙AI" /></span>
         <div class="bubble">
           你好，我是小墙AI。选一个场景，或者直接告诉我你遇到的事。
         </div>
@@ -583,7 +584,7 @@ onMounted(async () => {
           <div v-else class="bubble">{{ message.text }}</div>
         </div>
         <div v-else class="msg agent">
-          <span class="avatar">✦</span>
+          <span class="avatar"><img :src="aiBotUrl" alt="小墙AI" /></span>
           <div class="bubble-wrap">
             <div v-if="message.type === 'loading'" class="bubble loading">
               <span class="dot"></span><span class="dot"></span><span class="dot"></span>
@@ -718,10 +719,11 @@ onMounted(async () => {
   flex-direction: column;
   min-height: 100%;
   padding: 14px 16px 12px;
-  background:
-    radial-gradient(260px 240px at 12% 8%, rgba(56, 189, 248, 0.16), transparent 65%),
-    radial-gradient(280px 260px at 88% 4%, rgba(14, 165, 164, 0.16), transparent 65%),
-    var(--c-bg);
+  background: #fff;
+}
+
+:root[data-theme='dark'] .agent {
+  background: var(--c-bg);
 }
 
 .top {
@@ -878,12 +880,19 @@ onMounted(async () => {
   height: 28px;
   flex: none;
   border-radius: 50%;
-  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
-  color: #fef3c7;
-  font-size: 13px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--c-line);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .bubble-wrap {
