@@ -246,7 +246,7 @@ function onAgent() {
   padding: 11px 13px;
   margin-bottom: 10px;
   border-radius: 15px;
-  background: var(--c-surface);
+  background: linear-gradient(135deg, var(--c-primary-soft), rgba(56, 189, 248, 0.1));
   border: 1px solid var(--c-line);
   text-align: left;
 }
