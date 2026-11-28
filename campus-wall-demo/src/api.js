@@ -63,7 +63,7 @@ export const api = {
   addFriend: (payload) => request('/api/friends', { method: 'POST', body: payload }),
   acceptFriend: (id) => request(`/api/friends/${id}/accept`, { method: 'POST' }),
   friendMessages: (id) => request(`/api/friends/${id}/messages`),
-  sendFriendMessage: (id, body) => request(`/api/friends/${id}/messages`, { method: 'POST', body: { body } }),
+  sendFriendMessage: (id, body, images) => request(`/api/friends/${id}/messages`, { method: 'POST', body: { body, images } }),
   readMessage: (id) => request(`/api/messages/${id}/read`, { method: 'POST' }),
 
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: payload }),

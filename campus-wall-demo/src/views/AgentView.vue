@@ -1,12 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { pushToast, currentUser } from '../store'
 import { api, getToken } from '../api'
 import { compressImage } from '../image'
 import { PROVIDER_PRESETS } from '../agentProviders'
 
 const router = useRouter()
+const route = useRoute()
 const drawerOpen = ref(false)
 const providerSheetOpen = ref(false)
 const activeProvider = ref(null)
@@ -307,6 +308,7 @@ function handleKeydown(event) {
 
 async function onFile(event) {
   const file = event.target.files && event.target.files[0]
+  event.target.value = ''
   if (!file) return
   if (!file.type.startsWith('image/')) {
     pushToast('请选择图片文件', 'error')
@@ -316,6 +318,22 @@ async function onFile(event) {
     pushToast('照片太大了，请换一张', 'error')
     return
   }
+  await sendImageFile(file)
+}
+
+async function sendSharedImage(url) {
+  try {
+    const resp = await fetch(url)
+    if (!resp.ok) throw new Error('图片加载失败')
+    const blob = await resp.blob()
+    const file = new File([blob], `shared-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
+    await sendImageFile(file)
+  } catch {
+    pushToast('图片加载失败，请稍后重试', 'error')
+  }
+}
+
+async function sendImageFile(file) {
   if (running.value) return
   try {
     const dataUri = await compressImage(file, { maxSize: 1024, quality: 0.75 })
@@ -348,7 +366,6 @@ async function onFile(event) {
   } catch {
     pushToast('图片读取失败，请重试', 'error')
   }
-  event.target.value = ''
 }
 
 const recording = ref(false)
@@ -461,6 +478,8 @@ onMounted(async () => {
   } catch {
     /* 忽略 */
   }
+  const shared = route.query.image
+  if (typeof shared === 'string' && shared) sendSharedImage(shared)
 })
 </script>
 

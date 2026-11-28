@@ -11,6 +11,7 @@ const friend = ref(null)
 const messages = ref([])
 const relation = ref({ isFriend: false, pendingDirection: null, remaining: 2 })
 const input = ref('')
+const preview = ref('')
 const listRef = ref(null)
 const sending = ref(false)
 const accepting = ref(false)
@@ -164,10 +165,20 @@ function timeText(ts) {
         class="msg-row"
         :class="{ mine: msg.fromId === currentUser.id }"
       >
-        <div class="bubble">{{ msg.body }}</div>
+        <div class="bubble" :class="{ 'img-bubble': msg.images && msg.images.length }">
+          <template v-if="msg.images && msg.images.length">
+            <img v-for="(img, i) in msg.images" :key="i" :src="img" alt="图片" loading="lazy" @click="preview = img" />
+          </template>
+          <span v-else>{{ msg.body }}</span>
+        </div>
         <span class="time">{{ timeText(msg.createdAt) }}</span>
       </div>
       <p v-if="!messages.length" class="empty">和对方打个招呼吧</p>
+    </div>
+
+    <div v-if="preview" class="img-view" @click.self="preview = ''">
+      <img :src="preview" alt="预览" />
+      <button class="iv-close" aria-label="关闭" @click="preview = ''">×</button>
     </div>
 
     <div class="composer">
@@ -323,6 +334,51 @@ function timeText(ts) {
   background: linear-gradient(135deg, var(--c-primary), var(--c-accent-2));
   border-color: transparent;
   color: #fff;
+}
+
+.bubble.img-bubble {
+  max-width: 62%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.bubble.img-bubble img {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+}
+
+.img-view {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 12, 11, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.img-view img {
+  max-width: 100%;
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.iv-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 19px;
 }
 
 .time {

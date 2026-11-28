@@ -27,8 +27,148 @@ const showMention = ref(false)
 const showEmoji = ref(false)
 const uploadingImage = ref(false)
 const commentFileInput = ref(null)
-const previewImg = ref('')
+const viewImages = ref([])
+const viewIndex = ref(-1)
+const actionImage = ref('')
+const shareUrl = ref('')
+const friends = ref([])
+const showFriendPicker = ref(false)
+const sendingTo = ref(0)
+let pressTimer = null
+let pressFired = false
 let commentTimer = null
+
+function openViewer(images, index = 0) {
+  viewImages.value = images
+  viewIndex.value = index
+}
+
+function closeViewer() {
+  viewImages.value = []
+  viewIndex.value = -1
+}
+
+function prevView() {
+  if (viewImages.value.length < 2) return
+  viewIndex.value = (viewIndex.value + viewImages.value.length - 1) % viewImages.value.length
+}
+
+function nextView() {
+  if (viewImages.value.length < 2) return
+  viewIndex.value = (viewIndex.value + 1) % viewImages.value.length
+}
+
+function pressStart(img) {
+  pressFired = false
+  if (pressTimer) window.clearTimeout(pressTimer)
+  pressTimer = window.setTimeout(() => {
+    pressTimer = null
+    pressFired = true
+    if (navigator.vibrate) navigator.vibrate(12)
+    actionImage.value = img
+  }, 480)
+}
+
+function pressEnd() {
+  if (pressTimer) {
+    window.clearTimeout(pressTimer)
+    pressTimer = null
+  }
+}
+
+function onImageClick(images, index) {
+  if (pressFired) {
+    pressFired = false
+    return
+  }
+  openViewer(images, index)
+}
+
+function openAction(img) {
+  pressEnd()
+  actionImage.value = img
+}
+
+async function saveImage() {
+  const url = actionImage.value
+  if (!url) return
+  actionImage.value = ''
+  try {
+    const resp = await fetch(url)
+    if (!resp.ok) throw new Error('下载失败')
+    const blob = await resp.blob()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    const ext = (blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')
+    link.download = `huozhou-${Date.now()}.${ext}`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    pushToast('已保存图片')
+  } catch {
+    pushToast('保存失败，请长按图片试试', 'error')
+  }
+}
+
+async function shareImage() {
+  const url = actionImage.value
+  if (!url) return
+  actionImage.value = ''
+  const abs = `${location.origin}${url}`
+  try {
+    const resp = await fetch(url)
+    const blob = await resp.blob()
+    const file = new File([blob], `huozhou-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: '火洲校园墙' })
+      return
+    }
+    if (navigator.share) {
+      await navigator.share({ title: '火洲校园墙', text: '分享一张校园动态图片', url: abs })
+      return
+    }
+    await navigator.clipboard.writeText(abs)
+    pushToast('链接已复制，可粘贴给好友')
+  } catch (error) {
+    if (error && error.name === 'AbortError') return
+    pushToast('当前浏览器不支持分享，请复制链接发送', 'error')
+  }
+}
+
+function askAgent() {
+  const url = actionImage.value
+  if (!url) return
+  actionImage.value = ''
+  router.push({ path: '/m/agent', query: { image: url } })
+}
+
+async function openFriendPicker() {
+  shareUrl.value = actionImage.value
+  actionImage.value = ''
+  showFriendPicker.value = true
+  try {
+    const res = await api.friends()
+    friends.value = res.friends || []
+  } catch (error) {
+    pushToast(error.message || '好友列表加载失败', 'error')
+  }
+}
+
+async function sendToFriend(friend) {
+  if (!shareUrl.value || sendingTo.value) return
+  sendingTo.value = friend.id
+  try {
+    await api.sendFriendMessage(friend.id, '分享了一张图片', [shareUrl.value])
+    pushToast(`已发送给 ${friend.nickname}`)
+    showFriendPicker.value = false
+    shareUrl.value = ''
+  } catch (error) {
+    pushToast(error.message || '发送失败', 'error')
+  } finally {
+    sendingTo.value = 0
+  }
+}
 
 const topComments = computed(() => comments.value.filter((c) => !c.parentId))
 
@@ -323,7 +463,18 @@ function submitReport() {
 
       <div v-if="post.images?.length" class="media">
         <div v-for="(img, i) in post.images" :key="i" class="media-item">
-          <img :src="img" class="media-img" alt="图片" loading="lazy" />
+          <img
+            :src="img"
+            class="media-img"
+            alt="图片"
+            loading="lazy"
+            @click="onImageClick(post.images, i)"
+            @touchstart.passive="pressStart(img)"
+            @touchend="pressEnd"
+            @touchmove.passive="pressEnd"
+            @touchcancel="pressEnd"
+            @contextmenu.prevent="openAction(img)"
+          />
         </div>
       </div>
 
@@ -362,7 +513,7 @@ function submitReport() {
           </div>
           <p v-html="renderBody(item.body)"></p>
           <div v-if="item.images && item.images.length" class="c-images">
-            <img v-for="(img, i) in item.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="previewImg = img" />
+            <img v-for="(img, i) in item.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="onImageClick(item.images, i)" @touchstart.passive="pressStart(img)" @touchend="pressEnd" @touchmove.passive="pressEnd" @touchcancel="pressEnd" @contextmenu.prevent="openAction(img)" />
           </div>
           <div class="c-actions">
             <span>♡ {{ item.likes }}</span>
@@ -389,7 +540,7 @@ function submitReport() {
                   <span v-html="renderBody(reply.body)"></span>
                 </p>
                 <div v-if="reply.images && reply.images.length" class="c-images">
-                  <img v-for="(img, i) in reply.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="previewImg = img" />
+                  <img v-for="(img, i) in reply.images" :key="i" :src="img" alt="评论图片" loading="lazy" decoding="async" @click.stop="onImageClick(reply.images, i)" @touchstart.passive="pressStart(img)" @touchend="pressEnd" @touchmove.passive="pressEnd" @touchcancel="pressEnd" @contextmenu.prevent="openAction(img)" />
                 </div>
                 <div class="c-actions">
                   <button class="c-act" @click="startReply(reply, item.id)">回复</button>
@@ -469,9 +620,66 @@ function submitReport() {
     <MentionPicker v-if="showMention" @select="addCommentMention" @close="showMention = false" />
     <EmojiPicker v-if="showEmoji" @pick="insertCommentEmoji" @close="showEmoji = false" />
 
-    <div v-if="previewImg" class="img-preview" @click.self="previewImg = ''">
-      <img :src="previewImg" alt="预览" />
-      <button class="ip-close" aria-label="关闭" @click="previewImg = ''">×</button>
+    <div v-if="viewIndex >= 0" class="img-preview" @click.self="closeViewer">
+      <img
+        :src="viewImages[viewIndex]"
+        alt="预览"
+        @touchstart.passive="pressStart(viewImages[viewIndex])"
+        @touchend="pressEnd"
+        @touchmove.passive="pressEnd"
+        @touchcancel="pressEnd"
+        @contextmenu.prevent="openAction(viewImages[viewIndex])"
+      />
+      <button class="ip-close" aria-label="关闭" @click="closeViewer">×</button>
+      <template v-if="viewImages.length > 1">
+        <button class="ip-nav prev" aria-label="上一张" @click.stop="prevView">‹</button>
+        <button class="ip-nav next" aria-label="下一张" @click.stop="nextView">›</button>
+        <span class="ip-count">{{ viewIndex + 1 }} / {{ viewImages.length }}</span>
+      </template>
+    </div>
+
+    <div v-if="actionImage" class="action-mask" @click.self="actionImage = ''">
+      <div class="action-sheet">
+        <p class="as-title">图片操作</p>
+        <button class="as-btn" @click="saveImage">
+          <svg viewBox="0 0 24 24"><path d="M12 4v10m0 0 4-4m-4 4-4-4" /><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
+          <span>保存图片</span>
+        </button>
+        <button class="as-btn" @click="shareImage">
+          <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
+          <span>分享</span>
+        </button>
+        <button class="as-btn" @click="openFriendPicker">
+          <svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7 3 3 7z" /></svg>
+          <span>发送给好友</span>
+        </button>
+        <button class="as-btn" @click="askAgent">
+          <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.4 5.8.5-4.4 3.8 1.3 5.6L12 15.4l-4.9 2.9 1.3-5.6L4 8.9l5.8-.5z" /></svg>
+          <span>问小墙AI</span>
+        </button>
+        <button class="as-cancel" @click="actionImage = ''">取消</button>
+      </div>
+    </div>
+
+    <div v-if="showFriendPicker" class="action-mask" @click.self="showFriendPicker = false">
+      <div class="action-sheet">
+        <p class="as-title">发送给好友</p>
+        <div class="friend-list">
+          <button
+            v-for="f in friends"
+            :key="f.id"
+            class="friend-item"
+            :disabled="sendingTo === f.id"
+            @click="sendToFriend(f)"
+          >
+            <span class="fi-avatar">{{ (f.nickname || '同').slice(0, 1) }}</span>
+            <span class="fi-name">{{ f.nickname }}</span>
+            <span class="fi-state">{{ sendingTo === f.id ? '发送中…' : '发送' }}</span>
+          </button>
+          <p v-if="!friends.length" class="fi-empty">还没有好友，先去「消息」里添加好友吧</p>
+        </div>
+        <button class="as-cancel" @click="showFriendPicker = false">取消</button>
+      </div>
     </div>
   </div>
 
@@ -915,6 +1123,165 @@ function submitReport() {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
   font-size: 19px;
+}
+
+.ip-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 24px;
+}
+
+.ip-nav.prev {
+  left: 14px;
+}
+
+.ip-nav.next {
+  right: 14px;
+}
+
+.ip-count {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+}
+
+.img-preview img,
+.media-img,
+.c-images img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.action-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  background: rgba(9, 42, 40, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.action-sheet {
+  width: 100%;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 70vh;
+}
+
+.as-title {
+  padding: 6px 4px 8px;
+  font-size: 12px;
+  color: var(--c-ink-3);
+  text-align: center;
+}
+
+.as-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  color: var(--c-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.as-btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-primary-deep);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.as-btn:active {
+  background: var(--c-primary-soft);
+}
+
+.as-cancel {
+  height: 46px;
+  margin-top: 2px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--c-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.friend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.friend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  color: var(--c-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.friend-item:disabled {
+  opacity: 0.6;
+}
+
+.fi-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
+  color: #fff;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fi-name {
+  flex: 1;
+  text-align: left;
+}
+
+.fi-state {
+  font-size: 12px;
+  color: var(--c-primary-deep);
+  font-weight: 600;
+}
+
+.fi-empty {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--c-ink-3);
 }
 
 .vis-note {

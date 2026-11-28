@@ -1146,7 +1146,7 @@ export async function handleApi(req, res) {
           avatar: person.avatar,
           college: person.college,
           major: person.major,
-          lastMessage: last ? last.body : "",
+          lastMessage: last ? (last.body || (last.images && last.images.length ? '[图片]' : '')) : "",
           lastTime: last ? last.createdAt : null,
           unread: msgs.filter((m) => m.toId === user.id && !m.read).length
         }
@@ -1196,7 +1196,7 @@ export async function handleApi(req, res) {
             major: person.major,
             isFriend: info.isFriend,
             pendingDirection: info.pendingDirection,
-            lastMessage: last ? last.body : '',
+            lastMessage: last ? (last.body || (last.images && last.images.length ? '[图片]' : '')) : '',
             lastTime: last ? last.createdAt : info.relationAt || null,
             unread: msgs.filter((m) => m.toId === user.id && !m.read).length
           }
@@ -1305,7 +1305,10 @@ export async function handleApi(req, res) {
       if (!isFriend && !pending && !hasHistory) {
         throw Object.assign(new Error("请先添加对方为好友"), { status: 403 })
       }
-      if (!body.body || !String(body.body).trim()) throw new Error("消息不能为空")
+      const msgImages = Array.isArray(body.images)
+        ? body.images.filter((u) => typeof u === 'string' && u.startsWith('/uploads/')).slice(0, 3)
+        : []
+      if ((!body.body || !String(body.body).trim()) && !msgImages.length) throw new Error("消息不能为空")
       const sentByMe = db.friendMessages.filter((m) => m.fromId === user.id && m.toId === friendId).length
       if (!isFriend && sentByMe >= 2) {
         throw Object.assign(new Error("未成为好友前最多发送 2 条消息，请先添加好友"), { status: 403 })
@@ -1314,7 +1317,8 @@ export async function handleApi(req, res) {
         id: nextId('friendMsg'),
         fromId: user.id,
         toId: friendId,
-        body: String(body.body).slice(0, 500),
+        body: String(body.body || '').slice(0, 500),
+        images: msgImages,
         read: false,
         createdAt: Date.now()
       }
