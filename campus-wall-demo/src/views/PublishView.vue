@@ -34,6 +34,34 @@ function pickImage() {
 
 function removeImage(index) {
   selected.value.splice(index, 1)
+  if (previewIndex.value >= selected.value.length) {
+    previewIndex.value = selected.value.length - 1
+  }
+}
+
+const previewIndex = ref(-1)
+
+function openPreview(index) {
+  previewIndex.value = index
+}
+
+function removePreview() {
+  const idx = previewIndex.value
+  selected.value.splice(idx, 1)
+  if (!selected.value.length) {
+    previewIndex.value = -1
+  } else {
+    previewIndex.value = Math.min(idx, selected.value.length - 1)
+  }
+  pushToast('已删除照片')
+}
+
+function prevPreview() {
+  previewIndex.value = (previewIndex.value + selected.value.length - 1) % selected.value.length
+}
+
+function nextPreview() {
+  previewIndex.value = (previewIndex.value + 1) % selected.value.length
 }
 
 async function onFile(event) {
@@ -124,8 +152,8 @@ function saveDraft() {
       <p class="block-title">添加图片（最多 5 张）</p>
       <div class="gallery">
         <div v-for="(url, index) in selected" :key="url" class="thumb pick">
-          <img :src="url" alt="图片" />
-          <button class="rm" @click="removeImage(index)">×</button>
+          <img :src="url" alt="图片" @click="openPreview(index)" />
+          <button class="rm" aria-label="删除照片" @click.stop="removeImage(index)">×</button>
         </div>
         <button
           v-if="selected.length < 5"
@@ -157,6 +185,19 @@ function saveDraft() {
     <button class="btn btn-primary submit" :disabled="!canPublish" @click="submit">
       {{ submitting ? '提交中…' : anonymous ? '匿名发布' : '发布' }}
     </button>
+
+    <div v-if="previewIndex >= 0" class="preview" @click.self="previewIndex = -1">
+      <div class="pv-top">
+        <span>{{ previewIndex + 1 }} / {{ selected.length }}</span>
+        <button class="pv-close" aria-label="关闭" @click="previewIndex = -1">×</button>
+      </div>
+      <img :src="selected[previewIndex]" class="pv-img" alt="预览" />
+      <div class="pv-foot">
+        <button v-if="selected.length > 1" class="pv-nav" aria-label="上一张" @click="prevPreview">‹</button>
+        <button class="pv-del" @click="removePreview">删除这张</button>
+        <button v-if="selected.length > 1" class="pv-nav" aria-label="下一张" @click="nextPreview">›</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -341,6 +382,107 @@ function saveDraft() {
 
 .thumb.add span {
   font-size: 22px;
+}
+
+.thumb .rm {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(10, 26, 24, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease;
+}
+
+.thumb .rm:active {
+  transform: scale(0.88);
+}
+
+.preview {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  background: rgba(4, 12, 11, 0.94);
+}
+
+.pv-top {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(234, 250, 247, 0.85);
+  font-size: 13px;
+}
+
+.pv-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pv-img {
+  max-width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: 10px;
+  display: block;
+}
+
+.pv-foot {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.pv-nav {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pv-del {
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.92);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pv-del:active {
+  transform: scale(0.96);
 }
 
 .anon {

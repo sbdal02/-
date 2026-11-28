@@ -54,7 +54,7 @@ function isImageAvatar(value) {
       </div>
       <div class="who">
         <div class="name-row">
-          <span class="name">{{ post.anonymous ? post.anonName : post.author }}</span>
+          <span class="name">{{ post.anonymous ? (post.anonName || post.author) : post.author }}</span>
           <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
           <span v-if="post.mine" class="tag tag-mine">我发布的</span>
         </div>

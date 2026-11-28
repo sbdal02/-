@@ -104,7 +104,8 @@ export async function loadPosts(params = {}) {
     id: p.id,
     author: p.authorName,
     avatar: p.authorAvatar,
-    anonymous: false,
+    anonymous: Boolean(p.anonymous),
+    anonName: p.anonymous ? '匿名同学' : '',
     channel: p.channel,
     channelName: CHANNEL_NAMES[p.channel] || p.channel || '校园',
     body: p.body,
@@ -172,6 +173,7 @@ export async function publishPostAsync(payload) {
   const { post } = await api.createPost({
     channel: payload.channel,
     body: payload.body,
+    anonymous: Boolean(payload.anonymous),
     tags: payload.tags || [],
     images: payload.images || []
   })
@@ -179,7 +181,8 @@ export async function publishPostAsync(payload) {
     id: post.id,
     author: post.authorName,
     avatar: post.authorAvatar,
-    anonymous: false,
+    anonymous: Boolean(post.anonymous),
+    anonName: post.anonymous ? '匿名同学' : '',
     channel: post.channel,
     channelName: CHANNEL_NAMES[post.channel] || post.channel || '校园',
     body: post.body,

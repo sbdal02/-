@@ -98,6 +98,8 @@ function collectCommentIds(db, rootId) {
 
 function decoratePost(post, db, viewerId) {
   const author = db.users.find((u) => u.id === post.userId)
+  const anonymous = Boolean(post.anonymous)
+  const isOwner = Boolean(viewerId && post.userId === viewerId)
   return {
     id: post.id,
     channel: post.channel || '闲聊',
@@ -105,9 +107,10 @@ function decoratePost(post, db, viewerId) {
     title: post.title || '',
     body: post.body || '',
     images: post.images || [],
-    authorName: author?.nickname || post.authorName || '匿名同学',
-    authorAvatar: author?.avatar || '同',
-    authorId: post.userId,
+    anonymous,
+    authorName: anonymous ? '匿名同学' : author?.nickname || post.authorName || '同学',
+    authorAvatar: anonymous ? '匿' : author?.avatar || '同',
+    authorId: anonymous && !isOwner ? null : post.userId,
     likeCount: (post.likes || []).length,
     liked: viewerId ? (post.likes || []).includes(viewerId) : false,
     favorited: viewerId
@@ -423,6 +426,7 @@ export async function handleApi(req, res) {
         userId: user.id,
         channel: body.channel || '闲聊',
         tags: Array.isArray(body.tags) ? body.tags.slice(0, 4) : [],
+        anonymous: Boolean(body.anonymous),
         title: sanitizeText(body.title, 60),
         body: sanitizeText(body.body, 2000),
         images: Array.isArray(body.images) ? body.images.slice(0, 5) : [],
