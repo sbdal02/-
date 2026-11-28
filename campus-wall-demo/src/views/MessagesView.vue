@@ -14,12 +14,15 @@ const activeMessage = ref(null)
 const menuOpen = ref(false)
 const qrMode = ref('')
 
+const interactionUnread = ref(0)
+
 async function loadMessages() {
   loading.value = true
   try {
-    const [chatRes, marketRes] = await Promise.all([api.chats(), api.messages()])
+    const [chatRes, marketRes, interRes] = await Promise.all([api.chats(), api.messages(), api.interactions()])
     chats.value = chatRes.chats || []
     markets.value = marketRes.messages || []
+    interactionUnread.value = interRes.unread || 0
   } catch {
     /* 未登录或网络异常 */
   } finally {
@@ -92,6 +95,16 @@ function onAgent() {
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </header>
+
+    <button class="interaction-entry" @click="router.push('/m/interactions')">
+      <span class="ie-icon">💬</span>
+      <span class="ie-main">
+        <strong>互动消息</strong>
+        <p>{{ interactionUnread ? `${interactionUnread} 条新互动` : '赞、评论、@我和小墙AI 的回复' }}</p>
+      </span>
+      <span v-if="interactionUnread" class="ie-badge">{{ interactionUnread > 99 ? '99+' : interactionUnread }}</span>
+      <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
 
     <div v-if="!chats.length && !markets.length" class="empty-chat">
       <span>💬</span>
@@ -203,6 +216,73 @@ function onAgent() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.interaction-entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, var(--c-primary-soft), rgba(56, 189, 248, 0.1));
+  border: 1px solid var(--c-line);
+  text-align: left;
+}
+
+.ie-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 13px;
+  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ie-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ie-main strong {
+  font-size: 14px;
+}
+
+.ie-main p {
+  font-size: 10.5px;
+  color: var(--c-ink-3);
+  margin-top: 3px;
+}
+
+.ie-badge {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fa5151;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.interaction-entry .chev {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-ink-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
 }
 
 .chat-item {

@@ -154,11 +154,17 @@ export async function refreshUnread() {
     return
   }
   try {
-    const [chatRes, marketRes, sysRes] = await Promise.all([api.chats(), api.messages(), api.systemMessages()])
+    const [chatRes, marketRes, sysRes, interRes] = await Promise.all([
+      api.chats(),
+      api.messages(),
+      api.systemMessages(),
+      api.interactions()
+    ])
     const chatUnread = (chatRes.chats || []).reduce((sum, c) => sum + (c.unread || 0), 0)
     const marketUnread = (marketRes.messages || []).filter((m) => !m.read).length
     const noticeUnread = sysRes.unread || 0
-    state.unread = chatUnread + marketUnread + noticeUnread
+    const interactionUnread = interRes.unread || 0
+    state.unread = chatUnread + marketUnread + noticeUnread + interactionUnread
   } catch {
     /* 忽略网络异常 */
   }

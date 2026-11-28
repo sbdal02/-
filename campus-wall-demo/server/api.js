@@ -83,6 +83,34 @@ function checkCommentRate(userId) {
   commentRate.set(userId, now)
 }
 
+function addInteraction(db, { userId, actorId, actorName, actorAvatar = '', type, postId = null, friendId = null, text = '' }) {
+  if (!userId || userId < 0 || userId === actorId) return
+  db.interactions = db.interactions || []
+  const now = Date.now()
+  const recent = db.interactions.find(
+    (i) =>
+      i.userId === userId &&
+      i.actorId === actorId &&
+      i.type === type &&
+      i.postId === postId &&
+      now - i.createdAt < 60000
+  )
+  if (recent) return
+  db.interactions.push({
+    id: nextId('interaction'),
+    userId,
+    actorId,
+    actorName,
+    actorAvatar,
+    type,
+    postId,
+    friendId,
+    text,
+    read: false,
+    createdAt: now
+  })
+}
+
 function notifyUser(db, userId, type, title, body) {
   if (!userId || userId < 0) return
   db.systemMessages = db.systemMessages || []
@@ -132,6 +160,15 @@ function notifyMentions(db, fromUser, mentionIds, scene, post) {
       `${fromUser.nickname} 在${scene}中提到了你`,
       `帖子：${String(post.body || '').slice(0, 40)}${String(post.body || '').length > 40 ? '…' : ''}`
     )
+    addInteraction(db, {
+      userId: uid,
+      actorId: fromUser.id,
+      actorName: fromUser.nickname,
+      actorAvatar: fromUser.avatar || '',
+      type: 'mention',
+      postId: post.id,
+      text: `在${scene}中提到了你`
+    })
   })
 }
 
@@ -163,6 +200,15 @@ async function generateAiComment(post) {
   ])
   const db = loadDb()
   db.comments.push(aiCommentRecord(post.id, reply))
+  addInteraction(db, {
+    userId: post.userId,
+    actorId: -1,
+    actorName: '小墙AI',
+    actorAvatar: '✦',
+    type: 'ai',
+    postId: post.id,
+    text: `小墙AI 评论了你的动态：${String(reply).slice(0, 30)}`
+  })
   saveDb()
 }
 
@@ -179,6 +225,15 @@ async function generateAiReply(comment, post) {
   ])
   const db = loadDb()
   db.comments.push(aiCommentRecord(comment.postId, reply, comment.parentId || comment.id, comment.authorName))
+  addInteraction(db, {
+    userId: comment.userId,
+    actorId: -1,
+    actorName: '小墙AI',
+    actorAvatar: '✦',
+    type: 'ai',
+    postId: comment.postId,
+    text: `小墙AI 回复了你的评论：${String(reply).slice(0, 30)}`
+  })
   saveDb()
 }
 
@@ -434,6 +489,34 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (path === '/api/interactions' && method === 'GET') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const all = (db.interactions || []).filter((i) => i.userId === user.id)
+      const list = all.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 100)
+      const unreadList = all.filter((i) => !i.read)
+      const counts = {
+        like: unreadList.filter((i) => i.type === 'like').length,
+        comment: unreadList.filter((i) => i.type === 'comment' || i.type === 'reply').length,
+        ai: unreadList.filter((i) => i.type === 'ai').length,
+        mention: unreadList.filter((i) => i.type === 'mention').length,
+        friend: unreadList.filter((i) => i.type === 'friend').length
+      }
+      json(res, { interactions: list, unread: unreadList.length, counts })
+      return true
+    }
+
+    if (path === '/api/interactions/read-all' && method === 'POST') {
+      const user = requireUser(req)
+      const db = loadDb()
+      ;(db.interactions || []).forEach((i) => {
+        if (i.userId === user.id) i.read = true
+      })
+      saveDb()
+      json(res, { ok: true })
+      return true
+    }
+
     if (path === '/api/system-messages' && method === 'GET') {
       const user = requireUser(req)
       const db = loadDb()
@@ -633,8 +716,20 @@ export async function handleApi(req, res) {
       if (!post) throw Object.assign(new Error('帖子不存在'), { status: 404 })
       post.likes = post.likes || []
       const index = post.likes.indexOf(user.id)
-      if (index >= 0) post.likes.splice(index, 1)
-      else post.likes.push(user.id)
+      if (index >= 0) {
+        post.likes.splice(index, 1)
+      } else {
+        post.likes.push(user.id)
+        addInteraction(db, {
+          userId: post.userId,
+          actorId: user.id,
+          actorName: user.nickname,
+          actorAvatar: user.avatar || '',
+          type: 'like',
+          postId: post.id,
+          text: '赞了你的动态'
+        })
+      }
       saveDb()
       json(res, { liked: index < 0, likeCount: post.likes.length })
       return true
@@ -744,6 +839,31 @@ export async function handleApi(req, res) {
         createdAt: Date.now()
       }
       db.comments.push(comment)
+      if (post.userId !== user.id) {
+        addInteraction(db, {
+          userId: post.userId,
+          actorId: user.id,
+          actorName: anonymous ? '匿名同学' : user.nickname,
+          actorAvatar: anonymous ? '匿' : user.avatar || '',
+          type: 'comment',
+          postId: post.id,
+          text: `评论了你的动态：${text.slice(0, 30)}`
+        })
+      }
+      if (parentId) {
+        const parent = db.comments.find((c) => c.id === parentId)
+        if (parent && parent.userId > 0 && parent.userId !== user.id) {
+          addInteraction(db, {
+            userId: parent.userId,
+            actorId: user.id,
+            actorName: anonymous ? '匿名同学' : user.nickname,
+            actorAvatar: anonymous ? '匿' : user.avatar || '',
+            type: 'reply',
+            postId: post.id,
+            text: `回复了你的评论：${text.slice(0, 30)}`
+          })
+        }
+      }
       notifyMentions(db, user, mentions, '评论', post)
       saveDb()
       if (mentions.includes('ai')) {
@@ -1108,6 +1228,15 @@ export async function handleApi(req, res) {
       }
       if (!reverse) {
         db.friendships.push({ id: nextId('friend'), userId: user.id, friendId: target.id, status: 'pending', createdAt: Date.now() })
+        addInteraction(db, {
+          userId: target.id,
+          actorId: user.id,
+          actorName: user.nickname,
+          actorAvatar: user.avatar || '',
+          type: 'friend',
+          friendId: user.id,
+          text: '请求加你为好友'
+        })
         saveDb()
       }
       json(res, { friend: publicUser(target), status: 'pending' })

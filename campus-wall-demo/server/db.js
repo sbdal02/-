@@ -44,6 +44,7 @@ function buildSeed() {
     feedback: [],
     agentConversations: [],
     systemMessages: [],
+    interactions: [],
     verifyCodes: {},
     sessions: {},
     counters: {
@@ -56,7 +57,8 @@ function buildSeed() {
       agent: 0,
       friend: 0,
       friendMsg: 0,
-      sysMsg: 0
+      sysMsg: 0,
+      interaction: 0
     }
   }
 }
@@ -77,11 +79,13 @@ export function loadDb() {
     cache.feedback = cache.feedback || []
     cache.agentConversations = cache.agentConversations || []
     cache.systemMessages = cache.systemMessages || []
+    cache.interactions = cache.interactions || []
     cache.counters = cache.counters || {}
     cache.counters.agentConv = cache.counters.agentConv || 0
     cache.counters.friend = cache.counters.friend || 0
     cache.counters.friendMsg = cache.counters.friendMsg || 0
     cache.counters.sysMsg = cache.counters.sysMsg || 0
+    cache.counters.interaction = cache.counters.interaction || 0
     cache.counters.feedback = cache.counters.feedback || 0
   }
   return cache

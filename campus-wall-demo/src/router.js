@@ -19,6 +19,7 @@ import ThemeView from './views/ThemeView.vue'
 import ModelConfigView from './views/ModelConfigView.vue'
 import SearchView from './views/SearchView.vue'
 import OfficialMessagesView from './views/OfficialMessagesView.vue'
+import InteractionsView from './views/InteractionsView.vue'
 import CommunityRulesView from './views/CommunityRulesView.vue'
 import FavoritesView from './views/FavoritesView.vue'
 import PrivacyView from './views/PrivacyView.vue'
@@ -56,6 +57,7 @@ const routes = [
   { path: '/m/agent/models/:key', component: ModelConfigView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/search', component: SearchView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/notices', component: OfficialMessagesView, meta: { layout: 'mobile', tab: false } },
+  { path: '/m/interactions', component: InteractionsView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/rules', component: CommunityRulesView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/favorites', component: FavoritesView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/privacy', component: PrivacyView, meta: { layout: 'mobile', tab: false } },
