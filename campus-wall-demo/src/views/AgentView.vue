@@ -459,18 +459,62 @@ function toggleRecording() {
   }
 }
 
+const SILENT_AUDIO = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQQAAAAAAA=='
+let player = null
+let speakTimer = null
+
+function audioPlayer() {
+  if (!player) {
+    player = new Audio()
+    player.preload = 'auto'
+  }
+  return player
+}
+
 async function speak(message) {
-  if (!message.text || speakingId.value) return
+  if (!message.text) return
+  const audio = audioPlayer()
+  if (speakingId.value === message.id) {
+    audio.pause()
+    audio.currentTime = 0
+    speakingId.value = 0
+    return
+  }
+  try {
+    audio.muted = true
+    audio.src = SILENT_AUDIO
+    await audio.play()
+    audio.pause()
+    audio.currentTime = 0
+    audio.muted = false
+  } catch {
+    audio.muted = false
+  }
   speakingId.value = message.id
   try {
     const { url } = await api.voiceTts(message.text.slice(0, 400))
-    const audio = new Audio(url)
-    audio.onended = () => { speakingId.value = 0 }
-    audio.onerror = () => { speakingId.value = 0 }
+    const safeUrl = window.location.protocol === 'https:' ? String(url).replace(/^http:/, 'https:') : url
+    audio.src = safeUrl
+    audio.onended = () => {
+      speakingId.value = 0
+      clearTimeout(speakTimer)
+    }
+    audio.onerror = () => {
+      speakingId.value = 0
+      clearTimeout(speakTimer)
+      pushToast('音频加载失败，请检查网络后重试', 'error')
+    }
     await audio.play()
-  } catch {
+    clearTimeout(speakTimer)
+    speakTimer = window.setTimeout(() => { speakingId.value = 0 }, 60000)
+  } catch (error) {
+    audio.pause()
     speakingId.value = 0
-    pushToast('语音播报暂时不可用', 'error')
+    clearTimeout(speakTimer)
+    const tip = error && error.name === 'NotAllowedError'
+      ? '浏览器拦截了播放，请再点一次「朗读」'
+      : (error && error.message) || '语音播报暂时不可用'
+    pushToast(tip, 'error')
   }
 }
 
