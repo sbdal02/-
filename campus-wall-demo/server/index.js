@@ -1,0 +1,465 @@
+import http from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join, extname } from 'node:path'
+import { handleApi } from './api.js'
+import { loadDb, saveDb, nextId } from './db.js'
+import { getUserByToken, tokenFromRequest } from './auth.js'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
+function loadEnv() {
+  const envPath = join(__dirname, '.env')
+  if (!existsSync(envPath)) return {}
+  const content = readFileSync(envPath, 'utf-8')
+  const env = {}
+  content.split('\n').forEach((line) => {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) return
+    const idx = trimmed.indexOf('=')
+    if (idx > 0) env[trimmed.slice(0, idx)] = trimmed.slice(idx + 1)
+  })
+  return env
+}
+
+const env = loadEnv()
+Object.assign(process.env, env)
+const DEEPSEEK_API_KEY = env.DEEPSEEK_API_KEY || ''
+const DEEPSEEK_BASE_URL = env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com'
+const PORT = Number(env.PORT || 3001)
+const QWEN_API_KEY = env.QWEN_API_KEY || ''
+const QWEN_BASE = 'https://maas.qianwenaiapi.com/api/v1'
+
+const lostItems = JSON.parse(readFileSync(join(__dirname, 'data', 'lost-items.json'), 'utf-8'))
+
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+}
+
+function json(res, data, status = 200) {
+  cors(res)
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+  res.end(JSON.stringify(data))
+}
+
+async function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = ''
+    let size = 0
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > 6 * 1024 * 1024) {
+        reject(Object.assign(new Error('请求内容过大（上限 6MB）'), { status: 413 }))
+        req.destroy()
+        return
+      }
+      body += chunk
+    })
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {})
+      } catch (e) {
+        reject(e)
+      }
+    })
+    req.on('error', reject)
+  })
+}
+
+function isValidKey(key) {
+  return Boolean(key) && key.startsWith('sk-') && !/[^\x00-\x7F]/.test(key)
+}
+
+async function callDeepSeek(messages, responseFormat) {
+  if (!isValidKey(DEEPSEEK_API_KEY)) {
+    throw new Error('请先在 server/.env 中填写有效的 DeepSeek API Key（以 sk- 开头），保存后重启服务')
+  }
+  const payload = {
+    model: 'deepseek-chat',
+    messages,
+    temperature: 0.3,
+    stream: false
+  }
+  if (responseFormat) payload.response_format = responseFormat
+  const resp = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${DEEPSEEK_API_KEY}`
+    },
+    body: JSON.stringify(payload)
+  })
+  if (!resp.ok) {
+    const text = await resp.text()
+    throw new Error(`DeepSeek API 错误 ${resp.status}: ${text}`)
+  }
+  const data = await resp.json()
+  return data.choices[0].message.content
+}
+
+function extractJson(text) {
+  const match = text.match(/\{[\s\S]*\}/)
+  if (!match) throw new Error('模型未返回 JSON')
+  return JSON.parse(match[0])
+}
+
+async function callProvider(cfg, messages) {
+  const resp = await fetch(`${String(cfg.baseUrl).replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${cfg.apiKey}`
+    },
+    body: JSON.stringify({
+      model: cfg.model,
+      messages,
+      temperature: 0.3,
+      stream: false
+    })
+  })
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '')
+    throw new Error(`模型接口错误 ${resp.status}：${text.slice(0, 200)}`)
+  }
+  const data = await resp.json()
+  return data.choices[0].message.content
+}
+
+async function describeImage(imageDataUri, question) {
+  if (!QWEN_API_KEY) throw new Error('视觉识别服务未配置，请在 .env 中填写 QWEN_API_KEY')
+  if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(String(imageDataUri || ''))) {
+    throw new Error('图片格式不正确')
+  }
+  const resp = await fetch(`${QWEN_BASE}/services/aigc/multimodal-generation/generation`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${QWEN_API_KEY}`,
+      'X-DashScope-SSE': 'disable'
+    },
+    body: JSON.stringify({
+      model: 'qwen3.8-omni-flash',
+      input: {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { image: imageDataUri },
+              {
+                text: question ||
+                  '请描述这张图片里有什么。如果是校园里常见的物品、失物、通知或场景，请具体说明它可能是什么；语气亲切简洁，100 字以内。'
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+  const data = await resp.json().catch(() => ({}))
+  if (!resp.ok) throw new Error(data.message || `图片识别失败（${resp.status}）`)
+  const content = data.output && data.output.choices && data.output.choices[0] && data.output.choices[0].message && data.output.choices[0].message.content
+  let text = ''
+  if (Array.isArray(content)) {
+    text = content.map((c) => c.text || '').filter(Boolean).join('\n')
+  } else if (typeof content === 'string') {
+    text = content
+  }
+  if (!text.trim()) throw new Error('图片识别没有返回结果')
+  return text.trim()
+}
+
+function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\s\-_·,，。./\\()（）]/g, '')
+}
+
+function scoreItem(item, slots) {
+  let score = 0
+  const reasons = []
+  const itemText = normalize(`${item.title} ${item.description} ${item.location} ${item.item}`)
+  const place = normalize(slots.place)
+  const goods = normalize(slots.item)
+  const feature = normalize(slots.feature)
+  const time = normalize(slots.time)
+
+  if (place && itemText.includes(place)) {
+    score += 45
+    reasons.push('地点吻合')
+  }
+  if (goods && itemText.includes(goods)) {
+    score += 35
+    reasons.push('物品一致')
+  }
+  if (feature && itemText.includes(feature)) {
+    score += 15
+    reasons.push('特征匹配')
+  }
+  if (time && normalize(item.timeDesc).includes(time)) {
+    score += 5
+    reasons.push('时间接近')
+  }
+  return { score: Math.min(score, 98), reasons }
+}
+
+async function handleLost(message) {
+  const slotsText = await callDeepSeek([
+    {
+      role: 'system',
+      content:
+        '你是校园失物招领调度 Agent。请从用户输入中抽取失物信息，只返回 JSON，不要输出其他内容。字段：place(地点，如信息工程学院实训楼/图书馆/红石榴餐饮广场/体艺馆), item(物品，如校园卡/耳机/钥匙), feature(特征，如颜色/尾号/品牌，没有则空字符串), time(时间，如今天下午/昨天，没有则空字符串)。如果用户输入与失物无关，返回 {"intent":"other"}。'
+    },
+    { role: 'user', content: message }
+  ])
+  const slots = extractJson(slotsText)
+  if (slots.intent === 'other') {
+    return {
+      reply: '我主要负责帮你找失物。你可以告诉我：在哪里、丢了什么、大概什么时候。',
+      steps: [{ agent: '调度 Agent', text: '未识别到失物信息，已引导用户补充' }],
+      result: null
+    }
+  }
+
+  const candidates = lostItems
+    .map((item) => ({ ...item, ...scoreItem(item, slots) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+
+  const summaryText = await callDeepSeek([
+    {
+      role: 'system',
+      content:
+        '你是校园失物招领行动 Agent。根据用户描述和检索到的候选招领信息，生成一段简短、温暖、 actionable 的回复。不要编造候选中不存在的物品。如果没有候选，建议用户发布寻物启事。'
+    },
+    {
+      role: 'user',
+      content: `用户描述：${message}\n抽取信息：${JSON.stringify(slots)}\n候选招领：${JSON.stringify(candidates.map((c) => ({ title: c.title, location: c.location, timeDesc: c.timeDesc, score: c.score })))}`
+    }
+  ])
+
+  return {
+    reply: summaryText,
+    steps: [
+      { agent: '调度 Agent', text: `识别为「失物寻找」：地点=${slots.place || '未说明'}，物品=${slots.item || '未说明'}，时间=${slots.time || '未说明'}` },
+      { agent: '检索 Agent', text: `检索失物库 ${lostItems.length} 条，命中 ${candidates.length} 条候选` },
+      { agent: '匹配 Agent', text: candidates.length ? `按地点 / 物品 / 特征加权，最高置信度 ${candidates[0].score}%` : '未找到足够相似的招领信息' }
+    ],
+    result: candidates.length
+      ? {
+          title: candidates.length ? `找到 ${candidates.length} 条候选招领` : '暂未找到匹配',
+          items: candidates.map((c) => ({
+            name: c.title,
+            meta: `${c.location} · ${c.timeDesc} · ${c.contact}`,
+            score: `${c.score}%`
+          })),
+          action: '匿名联系拾到人',
+          note: '已生成认领话术。对方确认前，双方都看不到真实身份。'
+        }
+      : {
+          title: '暂未找到高匹配招领',
+          items: [],
+          action: '发布寻物启事',
+          note: '可以一键发布到失物频道，有同学捡到会第一时间通知你。'
+        }
+  }
+}
+
+async function handleGeneral(message, caller = callDeepSeek) {
+  const reply = await caller([
+    {
+      role: 'system',
+content:
+        `你是吐职院校园智能体，服务于吐鲁番职业技术学院学生。你可以回答校园生活问题、学习问题、情绪支持问题。回答要简洁、温暖、实用。
+
+学校公开信息：
+- 地址：吐鲁番市高昌区（示范区）库木塔格路168号
+- 公开电话：招生办 0995-8551421；投诉举报 0995-8552650
+- 学院设置：化学工程学院、旅游学院、机电工程学院、师范学院、医护学院、信息工程学院
+- 信息工程学院专业：计算机网络技术、电子商务技术
+- 校园地标：红石榴中心花园、孔子像、红石榴餐饮广场、体艺馆
+- 心理健康：学校设有心灵驿站和心理辅导室。具体预约方式和开放时间请咨询学工处或查看学校官网“心灵驿站”栏目，不要编造电话。
+- 奖学金、资助等政策：如果官网没有收录具体细则，回答“未收录，建议咨询学工处”，不要编造。
+
+如果涉及具体校内政策且你不确定，请说明“未收录，建议咨询学工处”。不要编造电话号码和地址。`
+    },
+    { role: 'user', content: message }
+  ])
+  return {
+    reply,
+    steps: [{ agent: '调度 Agent', text: '已理解你的问题，正在生成回答' }],
+    result: null
+  }
+}
+
+function saveAgentTurn(user, conversationId, userText, assistantText) {
+  const db = loadDb()
+  db.agentMessages.push({ id: nextId('agent'), userId: user.id, role: 'user', text: userText, conversationId: conversationId || null, createdAt: Date.now() })
+  db.agentMessages.push({ id: nextId('agent'), userId: user.id, role: 'assistant', text: assistantText, conversationId: conversationId || null, createdAt: Date.now() })
+  if (conversationId) {
+    const conv = db.agentConversations.find((c) => String(c.id) === String(conversationId) && c.userId === user.id)
+    if (conv) {
+      if (conv.name === '新聊天') {
+        conv.name = userText.startsWith('[')
+          ? '图片咨询'
+          : userText.slice(0, 12) + (userText.length > 12 ? '…' : '')
+      }
+      conv.updatedAt = Date.now()
+    }
+  }
+  saveDb()
+}
+
+const uploadsDir = join(__dirname, 'uploads')
+const distDir = join(__dirname, '..', 'dist')
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2'
+}
+
+function serveStatic(req, res) {
+  if (req.method !== 'GET' || !existsSync(distDir)) {
+    json(res, { error: 'Not Found' }, 404)
+    return
+  }
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0])
+  let safePath = urlPath === '/' ? '/index.html' : urlPath
+  let baseDir = distDir
+  if (safePath.startsWith('/uploads/')) {
+    baseDir = uploadsDir
+    safePath = safePath.slice('/uploads'.length)
+  }
+  let filePath = join(baseDir, safePath)
+  if (!filePath.startsWith(baseDir)) {
+    json(res, { error: 'Forbidden' }, 403)
+    return
+  }
+  if (!existsSync(filePath)) {
+    filePath = join(distDir, 'index.html')
+  }
+  try {
+    const content = readFileSync(filePath)
+    const isUpload = baseDir === uploadsDir
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(filePath)] || 'application/octet-stream',
+      'Cache-Control': isUpload ? 'public, max-age=86400' : 'no-cache, must-revalidate'
+    })
+    res.end(content)
+  } catch {
+    json(res, { error: 'Not Found' }, 404)
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:"
+  )
+  if (req.method === 'OPTIONS') {
+    cors(res)
+    res.writeHead(204)
+    res.end()
+    return
+  }
+
+  if (req.url === '/api/health' && req.method === 'GET') {
+    json(res, { ok: true, hasKey: Boolean(DEEPSEEK_API_KEY), keyValid: isValidKey(DEEPSEEK_API_KEY) })
+    return
+  }
+
+  if (req.url === '/api/ai/vision' && req.method === 'POST') {
+    try {
+      const { image, mode, question } = await readBody(req)
+      if (!image) {
+        json(res, { error: '请提供图片' }, 400)
+        return
+      }
+      let prompt
+      if (mode === 'translate') {
+        prompt = '识别图片中的所有文字，并逐行翻译：如果原文是中文，翻译成英文；如果是其他语言，翻译成简体中文。请按原文排版同时输出原文和译文。'
+      } else if (mode === 'ask') {
+        prompt = question && String(question).trim()
+          ? String(question).trim()
+          : '请描述这张图片的内容。'
+      } else {
+        prompt = '识别图片中的主要物品或场景：说明它是什么、可能的用途和特征。如果是校园常见物品（失物、证件、书籍、文具等）请具体点明。语气亲切简洁，150 字以内。'
+      }
+      const reply = await describeImage(image, prompt)
+      json(res, { reply })
+    } catch (error) {
+      console.error(error)
+      json(res, { error: error.message || '识别失败，请稍后重试' }, 500)
+    }
+    return
+  }
+
+  if (req.url === '/api/agent' && req.method === 'POST') {
+    try {
+      const { message, scenario, image, conversationId } = await readBody(req)
+      if ((!message || !String(message).trim()) && !image) {
+        json(res, { error: '请输入内容' }, 400)
+        return
+      }
+      if (image) {
+        const reply = await describeImage(image, message && String(message).trim() ? String(message).trim() : null)
+        const data = { reply, steps: [{ agent: '视觉 Agent', text: '已识别并理解图片内容' }], result: null }
+        const user = getUserByToken(tokenFromRequest(req))
+        if (user) {
+          saveAgentTurn(user, conversationId, message && String(message).trim() ? `[图片] ${String(message).trim()}` : '[发送了一张图片]', reply)
+        }
+        json(res, data)
+        return
+      }
+      const isLost = scenario === 'lost' || /丢| lost |失物|招领|捡到|寻找/i.test(message)
+      const user = getUserByToken(tokenFromRequest(req))
+      let data
+      if (isLost) {
+        data = await handleLost(message.trim())
+      } else if (user && user.agentProvider) {
+        data = await handleGeneral(message.trim(), (msgs) => callProvider(user.agentProvider, msgs))
+      } else {
+        data = await handleGeneral(message.trim())
+      }
+      if (user) {
+        saveAgentTurn(user, conversationId, message.trim(), data.reply)
+      }
+      json(res, data)
+    } catch (error) {
+      console.error(error)
+      json(res, { error: error.message || '智能体暂时不可用，请稍后重试' }, 500)
+    }
+    return
+  }
+
+  if (req.url.startsWith('/api/')) {
+    const handled = await handleApi(req, res)
+    if (handled) return
+  }
+
+  if (req.method === 'GET') {
+    serveStatic(req, res)
+    return
+  }
+
+  json(res, { error: 'Not Found' }, 404)
+})
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`吐职院校园墙服务已启动：http://localhost:${PORT}`)
+  console.log(`前端页面：${existsSync(distDir) ? '已托管 dist' : '未找到 dist，请先 npm run build'}`)
+  console.log(`DeepSeek API Key：${isValidKey(DEEPSEEK_API_KEY) ? '已配置' : '未配置，请在 server/.env 中填写'}`)
+})

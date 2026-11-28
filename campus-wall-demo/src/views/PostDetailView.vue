@@ -1,0 +1,892 @@
+<script setup>
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { pushToast } from '../store'
+import { api, getToken } from '../api'
+
+const route = useRoute()
+const router = useRouter()
+
+const post = ref(null)
+const comments = ref([])
+const comment = ref('')
+const anonComment = ref(false)
+const sheetOpen = ref(false)
+const reason = ref('')
+const reported = ref(false)
+const commentFocused = ref(false)
+const loading = ref(true)
+const replyTarget = ref(null)
+const inputRef = ref(null)
+
+const topComments = computed(() => comments.value.filter((c) => !c.parentId))
+
+function repliesOf(topId) {
+  return comments.value.filter((c) => String(c.parentId) === String(topId))
+}
+
+function startReply(item, parentId) {
+  replyTarget.value = {
+    parentId: parentId || item.id,
+    name: item.author
+  }
+  commentFocused.value = true
+  nextTick(() => {
+    if (inputRef.value) inputRef.value.focus()
+  })
+}
+
+function cancelReply() {
+  replyTarget.value = null
+}
+
+const reasons = ['人身攻击 / 网暴', '隐私泄露 / 人肉', '不实信息 / 谣言', '色情低俗', '广告 / 诈骗', '其他违规']
+
+function timeText(ts) {
+  const diff = Date.now() - ts
+  const min = Math.floor(diff / 60000)
+  if (min < 1) return '刚刚'
+  if (min < 60) return min + ' 分钟前'
+  const hour = Math.floor(min / 60)
+  if (hour < 24) return hour + ' 小时前'
+  return Math.floor(hour / 24) + ' 天前'
+}
+
+function isImageAvatar(value) {
+  const v = String(value || '')
+  return /^(https?:)?\/\//.test(v) || v.startsWith('/uploads')
+}
+
+function mapPost(data) {
+  return {
+    id: data.id,
+    author: data.authorName,
+    avatar: data.authorAvatar,
+    anonymous: false,
+    channelName: data.channel,
+    body: data.body,
+    images: data.images || [],
+    time: timeText(data.createdAt),
+    likes: data.likeCount,
+    liked: data.liked,
+    status: 'published'
+  }
+}
+
+function mapComment(data) {
+  return {
+    id: data.id,
+    author: data.authorName,
+    avatar: data.authorAvatar,
+    anonymous: Boolean(data.anonymous),
+    userId: data.userId,
+    parentId: data.parentId || null,
+    replyToName: data.replyToName || '',
+    canDelete: Boolean(data.canDelete),
+    body: data.body,
+    time: timeText(data.createdAt),
+    likes: 0
+  }
+}
+
+
+async function load() {
+  loading.value = true
+  try {
+    const token = getToken()
+    const resp = await fetch(`/api/posts/${route.params.id}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+    if (!resp.ok) throw new Error('帖子不存在或已被删除')
+    const data = await resp.json()
+    post.value = mapPost(data.post)
+    const res = await api.comments(route.params.id)
+    comments.value = (res.comments || []).map(mapComment)
+  } catch (error) {
+    pushToast(error.message || '加载失败', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+
+async function like() {
+  if (!post.value) return
+  try {
+    const res = await api.likePost(post.value.id)
+    post.value.liked = res.liked
+    post.value.likes = res.likeCount
+  } catch {
+    pushToast('请先登录', 'error')
+  }
+}
+
+async function send() {
+  if (!post.value) return
+  const value = comment.value.trim()
+  if (!value) {
+    pushToast('评论不能为空', 'error')
+    return
+  }
+  try {
+    const res = await api.addComment(
+      post.value.id,
+      value,
+      anonComment.value,
+      replyTarget.value ? replyTarget.value.parentId : null,
+      replyTarget.value ? replyTarget.value.name : ''
+    )
+    comments.value.push(mapComment(res.comment))
+    comment.value = ''
+    replyTarget.value = null
+    commentFocused.value = false
+    pushToast(anonComment.value ? '匿名评论已发布' : '评论已发布')
+  } catch (error) {
+    pushToast(error.message || '评论失败', 'error')
+  }
+}
+
+async function refreshComments() {
+  try {
+    const res = await api.comments(post.value.id)
+    comments.value = (res.comments || []).map(mapComment)
+  } catch {
+    /* 忽略 */
+  }
+}
+
+async function removeComment(item) {
+  if (!window.confirm('确定删除这条评论吗？其下的回复也会一并删除。')) return
+  try {
+    await api.deleteComment(item.id)
+    await refreshComments()
+    pushToast('评论已删除')
+  } catch (error) {
+    pushToast(error.message || '删除失败', 'error')
+  }
+}
+
+function submitReport() {
+  if (!reason.value) {
+    pushToast('请选择举报原因', 'error')
+    return
+  }
+  sheetOpen.value = false
+  reported.value = true
+  pushToast('举报已提交，审核员将尽快处理')
+}
+</script>
+
+<template>
+  <div v-if="post" class="detail">
+    <header class="nav">
+      <button class="nav-icon" aria-label="返回" @click="router.back()">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <span class="nav-title">动态</span>
+      <button class="nav-icon" aria-label="更多" @click="sheetOpen = true">
+        <svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+      </button>
+    </header>
+
+    <div v-if="post.status === 'pending'" class="audit-banner">
+      <span>⏳</span>
+      <p>该内容正在审核中，仅你自己可见。匿名内容通常 30 分钟内完成复审。</p>
+    </div>
+    <div v-else-if="post.status === 'removed'" class="audit-banner bad">
+      <span>!</span>
+      <p>{{ post.auditNote || '该内容因违反社区规范已被下架。' }}</p>
+    </div>
+
+    <article class="body">
+      <div class="author">
+        <div class="avatar" :class="{ anon: post.anonymous }">
+          <img v-if="!post.anonymous && isImageAvatar(post.avatar)" :src="post.avatar" alt="头像" />
+          <template v-else>{{ post.anonymous ? '匿' : (post.author || '同').slice(0, 1) }}</template>
+        </div>
+        <div class="who">
+          <div class="name-row">
+            <strong>{{ post.anonymous ? post.anonName : post.author }}</strong>
+            <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
+            <span v-if="!post.anonymous" class="tag tag-channel">认证学生</span>
+          </div>
+          <span class="meta">{{ post.channelName }} · {{ post.time }}</span>
+        </div>
+      </div>
+
+      <p class="text">{{ post.body }}</p>
+
+      <div v-if="post.images?.length" class="media">
+        <div v-for="(img, i) in post.images" :key="i" class="media-item">
+          <img :src="img" class="media-img" alt="图片" loading="lazy" />
+        </div>
+      </div>
+
+      <p class="timestamp">吐鲁番职业技术学院</p>
+
+      <div class="stats">
+        <button class="like" :class="{ on: post.liked }" @click="like">
+          <svg viewBox="0 0 24 24"><path d="M12 20.4S5.6 16.3 3.2 12.7C1.7 10.4 2.4 7 4.9 5.6c2-1.2 4.3-.6 5.8 1.1L12 8l1.3-1.3c1.5-1.7 3.8-2.3 5.8-1.1 2.5 1.4 3.2 4.8 1.7 7.1C18.4 16.3 12 20.4 12 20.4z" /></svg>
+          {{ post.likes }}
+        </button>
+        <div class="stat"><strong>{{ comments.length }}</strong> 评论</div>
+
+      </div>
+    </article>
+
+    <section class="comments">
+      <div class="comments-head">
+        <h3>全部评论 <span>{{ comments.length }}</span></h3>
+        <span class="order">最新</span>
+      </div>
+
+      <div v-for="item in topComments" :key="item.id" class="comment">
+        <div class="c-avatar" :class="{ anon: item.anonymous }">
+          <img v-if="!item.anonymous && isImageAvatar(item.avatar)" :src="item.avatar" alt="头像" />
+          <template v-else>{{ item.anonymous ? '匿' : (item.author || '同').slice(0, 1) }}</template>
+        </div>
+        <div class="c-main">
+          <div class="c-top">
+            <strong>{{ item.author }}</strong>
+            <span v-if="item.anonymous" class="tag-anon">匿名</span>
+            <span v-else class="tag-real">实名</span>
+            <span class="time">{{ item.time }}</span>
+          </div>
+          <p>{{ item.body }}</p>
+          <div class="c-actions">
+            <span>♡ {{ item.likes }}</span>
+            <button class="c-act" @click="startReply(item)">回复</button>
+            <button v-if="item.canDelete" class="c-del" @click="removeComment(item)">删除</button>
+          </div>
+
+          <div v-if="repliesOf(item.id).length" class="replies">
+            <div v-for="reply in repliesOf(item.id)" :key="reply.id" class="comment reply">
+              <div class="c-avatar" :class="{ anon: reply.anonymous }">
+                <img v-if="!reply.anonymous && isImageAvatar(reply.avatar)" :src="reply.avatar" alt="头像" />
+                <template v-else>{{ reply.anonymous ? '匿' : (reply.author || '同').slice(0, 1) }}</template>
+              </div>
+              <div class="c-main">
+                <div class="c-top">
+                  <strong>{{ reply.author }}</strong>
+                  <span v-if="reply.anonymous" class="tag-anon">匿名</span>
+                  <span v-else class="tag-real">实名</span>
+                  <span class="time">{{ reply.time }}</span>
+                </div>
+                <p>
+                  <span v-if="reply.replyToName" class="reply-to">回复 @{{ reply.replyToName }}：</span>{{ reply.body }}
+                </p>
+                <div class="c-actions">
+                  <button class="c-act" @click="startReply(reply, item.id)">回复</button>
+                  <button v-if="reply.canDelete" class="c-del" @click="removeComment(reply)">删除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p v-if="!comments.length" class="empty">还没有评论，来说点什么吧</p>
+    </section>
+
+    <div v-if="replyTarget" class="reply-tip">
+      <span>正在回复 <strong>@{{ replyTarget.name }}</strong></span>
+      <button class="cancel-reply" @click="cancelReply">取消</button>
+    </div>
+
+    <div class="comment-bar" :class="{ focus: commentFocused }">
+      <button class="anon-toggle" :class="{ on: anonComment }" @click="anonComment = !anonComment">
+        {{ anonComment ? '匿名' : '实名' }}
+      </button>
+      <input
+        ref="inputRef"
+        v-model="comment"
+        :placeholder="replyTarget ? `回复 @${replyTarget.name}…` : '友善评论，让校园更好一点'"
+        maxlength="500"
+        @focus="commentFocused = true"
+        @blur="commentFocused = false"
+        @keyup.enter="send"
+      />
+      <button class="send" :disabled="!comment.trim()" @click="send">发送</button>
+    </div>
+
+    <transition name="fade">
+      <div v-if="sheetOpen" class="mask" @click.self="sheetOpen = false">
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <h4>举报这条内容</h4>
+          <p class="sheet-sub">请选择最符合的原因，审核员会在 30 分钟内处理高风险举报。</p>
+          <button
+            v-for="item in reasons"
+            :key="item"
+            class="reason"
+            :class="{ on: reason === item }"
+            @click="reason = item"
+          >
+            <span>{{ item }}</span>
+            <i>{{ reason === item ? '✓' : '' }}</i>
+          </button>
+          <button class="btn btn-danger wide" @click="submitReport">提交举报</button>
+          <button class="cancel" @click="sheetOpen = false">取消</button>
+        </div>
+      </div>
+    </transition>
+
+    <transition name="fade">
+      <div v-if="reported" class="reported-flag">已举报 · 处理中</div>
+    </transition>
+  </div>
+
+  <div v-else class="empty">内容不存在或已被删除</div>
+</template>
+
+<style scoped>
+.detail {
+  position: relative;
+  padding: 10px 0 calc(16px + env(safe-area-inset-bottom));
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px 10px;
+}
+
+.nav-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--c-glass-strong);
+  border: 1px solid var(--c-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.audit-banner {
+  display: flex;
+  gap: 9px;
+  margin: 0 14px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-warm-soft);
+  color: #fbbf24;
+}
+
+.audit-banner span {
+  font-size: 12px;
+}
+
+.audit-banner p {
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.audit-banner.bad {
+  background: var(--c-danger-soft);
+  color: #f87171;
+}
+
+.body {
+  background: var(--c-surface);
+  margin: 0 12px;
+  padding: 16px 15px;
+  border-radius: 18px;
+  border: 1px solid var(--c-line);
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar.anon {
+  background: linear-gradient(145deg, rgba(124, 108, 240, 0.16), rgba(124, 108, 240, 0.22));
+  color: #8b7ff5;
+}
+
+.who {
+  flex: 1;
+}
+
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.name-row strong {
+  font-size: 14.5px;
+}
+
+.meta {
+  font-size: 10.5px;
+  color: var(--c-ink-3);
+  margin-top: 3px;
+  display: block;
+}
+
+.text {
+  font-size: 16px;
+  line-height: 1.78;
+  letter-spacing: -0.005em;
+  color: var(--c-ink);
+  white-space: pre-wrap;
+}
+
+.media {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.media-item {
+  height: 150px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-item span {
+  font-size: 40px;
+  filter: drop-shadow(0 8px 12px rgba(16, 48, 47, 0.16));
+}
+
+.timestamp {
+  font-size: 10.5px;
+  color: var(--c-ink-3);
+  margin-top: 14px;
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--c-line);
+}
+
+.like {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.like svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.like.on {
+  background: var(--c-danger-soft);
+  color: #f43f5e;
+}
+
+.like.on svg {
+  fill: #f43f5e;
+  stroke: #f43f5e;
+}
+
+.stat {
+  font-size: 11px;
+  color: var(--c-ink-3);
+}
+
+.stat strong {
+  color: var(--c-ink);
+  font-size: 12px;
+}
+
+.comments {
+  margin: 12px 12px 0;
+  padding: 15px;
+  background: var(--c-surface);
+  border-radius: 18px;
+  border: 1px solid var(--c-line);
+}
+
+.comments-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.comments-head h3 {
+  font-size: 13.5px;
+}
+
+.comments-head h3 span {
+  color: var(--c-ink-3);
+  font-weight: 500;
+}
+
+.order {
+  font-size: 10.5px;
+  color: var(--c-ink-3);
+}
+
+.comment {
+  display: flex;
+  gap: 9px;
+  padding: 11px 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.comment:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.c-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.c-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.c-avatar.anon {
+  background: rgba(124, 108, 240, 0.16);
+  color: #8b7ff5;
+}
+
+.c-main {
+  flex: 1;
+}
+
+.c-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.c-top strong {
+  font-size: 12px;
+}
+
+.c-top .time {
+  font-size: 10px;
+  color: var(--c-ink-3);
+}
+
+.c-main p {
+  font-size: 13px;
+  line-height: 1.62;
+  margin: 4px 0 5px;
+  color: var(--c-ink-2);
+}
+
+.c-actions {
+  display: flex;
+  gap: 14px;
+  font-size: 10px;
+  color: var(--c-ink-3);
+}
+
+.tag-anon,
+.tag-real {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.tag-anon {
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+}
+
+.tag-real {
+  background: var(--c-surface-2);
+  color: var(--c-ink-3);
+}
+
+.c-del {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--c-danger);
+}
+
+.c-act {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--c-primary-deep);
+}
+
+.replies {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--c-surface-2);
+}
+
+.comment.reply {
+  padding: 0;
+  margin: 0;
+}
+
+.comment.reply .c-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+
+.comment.reply .c-main p {
+  margin: 3px 0 4px;
+}
+
+.reply-to {
+  color: var(--c-primary-deep);
+  font-weight: 600;
+}
+
+.reply-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--c-primary-soft);
+  font-size: 11.5px;
+  color: var(--c-primary-deep);
+}
+
+.reply-tip strong {
+  font-weight: 800;
+}
+
+.cancel-reply {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-danger);
+}
+
+.comment-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 12px calc(12px + env(safe-area-inset-bottom));
+  padding: 8px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  z-index: 1;
+}
+
+.anon-toggle {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-ink-2);
+}
+
+.anon-toggle.on {
+  background: var(--c-primary-soft);
+  border-color: transparent;
+  color: var(--c-primary-deep);
+}
+
+.comment-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-2);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.comment-bar input:focus {
+  border-color: var(--c-primary);
+  background: var(--c-surface);
+}
+
+.send {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--c-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.send:disabled {
+  opacity: 0.4;
+}
+
+.mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 32, 31, 0.45);
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 375px;
+  max-width: 100%;
+  background: var(--c-surface);
+  border-radius: 22px 22px 0 0;
+  padding: 10px 16px 22px;
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c-line-strong);
+  margin: 0 auto 14px;
+}
+
+.sheet h4 {
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+
+.sheet-sub {
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--c-ink-3);
+  margin-bottom: 12px;
+}
+
+.reason {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--c-surface-2);
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.reason.on {
+  background: var(--c-danger-soft);
+  color: #f87171;
+  font-weight: 700;
+}
+
+.reason i {
+  font-style: normal;
+  font-size: 12px;
+}
+
+.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.cancel {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--c-ink-3);
+}
+
+.reported-flag {
+  position: fixed;
+  right: 14px;
+  bottom: 82px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--c-danger-soft);
+  color: #f87171;
+  font-size: 10px;
+  font-weight: 700;
+}
+.media-img {
+  width: 100%;
+  border-radius: 14px;
+  display: block;
+}
+</style>

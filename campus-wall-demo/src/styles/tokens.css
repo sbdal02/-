@@ -1,0 +1,64 @@
+:root {
+  --c-bg: #f3f8f6;
+  --c-bg-soft: #eaf2ef;
+  --c-surface: #ffffff;
+  --c-surface-2: #f6fbf9;
+  --c-ink: #0e2a29;
+  --c-ink-2: #46625f;
+  --c-ink-3: #85a09c;
+  --c-line: #e3eeec;
+  --c-line-strong: #d3e3df;
+  --c-primary: #0d9488;
+  --c-primary-deep: #0b6b63;
+  --c-primary-soft: #dcf4ef;
+  --c-accent-2: #14b8a6;
+  --c-accent-3: #2fb8c9;
+  --c-sky: #38bdf8;
+  --c-sky-soft: #e2f4ff;
+  --c-warm: #f59e0b;
+  --c-warm-soft: #fff2d6;
+  --c-danger: #ef4444;
+  --c-danger-soft: #fde8e8;
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 24px;
+  --shadow-sm: 0 1px 2px rgba(14, 42, 41, 0.04), 0 1px 1px rgba(14, 42, 41, 0.02);
+  --shadow-card: 0 1px 2px rgba(14, 42, 41, 0.03), 0 8px 24px -12px rgba(14, 42, 41, 0.12);
+  --shadow: 0 12px 34px -14px rgba(11, 107, 99, 0.2);
+  --shadow-lg: 0 28px 60px -20px rgba(11, 107, 99, 0.28);
+  --shadow-float: 0 16px 36px -14px rgba(13, 148, 136, 0.42);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro SC', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --font-num: 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+  --c-glass: rgba(255, 255, 255, 0.62);
+  --c-glass-strong: rgba(255, 255, 255, 0.92);
+  --c-glass-border: rgba(255, 255, 255, 0.65);
+  --c-btn-dark: #1a1a1a;
+}
+
+[data-theme='dark'] {
+  --c-bg: #111111;
+  --c-bg-soft: #1a1a1a;
+  --c-surface: #1e1e1e;
+  --c-surface-2: #262626;
+  --c-ink: #eaeaea;
+  --c-ink-2: #b3b3b3;
+  --c-ink-3: #8a8a8a;
+  --c-line: rgba(255, 255, 255, 0.09);
+  --c-line-strong: rgba(255, 255, 255, 0.16);
+  --c-primary: #14b8a6;
+  --c-primary-deep: #2dd4bf;
+  --c-primary-soft: rgba(20, 184, 166, 0.18);
+  --c-sky-soft: rgba(56, 189, 248, 0.16);
+  --c-warm-soft: rgba(245, 158, 11, 0.18);
+  --c-danger-soft: rgba(239, 68, 68, 0.18);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  --shadow: 0 12px 34px -14px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 16px 36px -14px rgba(13, 148, 136, 0.3);
+  --c-glass: rgba(30, 30, 30, 0.72);
+  --c-glass-strong: rgba(30, 30, 30, 0.94);
+  --c-glass-border: rgba(255, 255, 255, 0.12);
+  --c-btn-dark: #e5e5e5;
+}

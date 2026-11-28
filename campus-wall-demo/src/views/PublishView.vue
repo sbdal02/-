@@ -1,0 +1,449 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { channels, publishPostAsync, pushToast } from '../store'
+import { api } from '../api'
+import { compressImage } from '../image'
+
+const router = useRouter()
+const channel = ref('treehole')
+const body = ref('')
+const anonymous = ref(true)
+const selected = ref([])
+const fileInput = ref(null)
+const uploading = ref(false)
+const submitting = ref(false)
+
+const options = [
+  { key: 'treehole', name: '树洞', hint: '匿名情绪与日常' },
+  { key: 'study', name: '学习', hint: '资料、答疑、组队' },
+  { key: 'lost', name: '失物', hint: '失物与招领' },
+  { key: 'activity', name: '活动', hint: '社团与搭子' }
+]
+
+
+const canPublish = computed(() => body.value.trim().length > 0 && !submitting.value)
+
+function pickImage() {
+  if (selected.value.length >= 5) {
+    pushToast('最多上传 5 张照片', 'error')
+    return
+  }
+  if (fileInput.value) fileInput.value.click()
+}
+
+function removeImage(index) {
+  selected.value.splice(index, 1)
+}
+
+async function onFile(event) {
+  const file = event.target.files && event.target.files[0]
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    pushToast('请选择图片文件', 'error')
+    return
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    pushToast('照片太大了，请换一张', 'error')
+    return
+  }
+  uploading.value = true
+  try {
+    const dataUri = await compressImage(file)
+    const { url } = await api.upload(dataUri)
+    selected.value.push(url)
+  } catch (error) {
+    pushToast(error.message || '图片上传失败', 'error')
+  } finally {
+    uploading.value = false
+  }
+  event.target.value = ''
+}
+
+async function submit() {
+  if (!canPublish.value) return
+  submitting.value = true
+  try {
+    const post = await publishPostAsync({
+      channel: channel.value,
+      body: body.value.trim(),
+      anonymous: anonymous.value,
+      images: selected.value
+    })
+    pushToast(anonymous.value ? '已匿名提交' : '已发布，所有同学都能看到')
+    router.push(`/m/post/${post.id}`)
+  } catch (error) {
+    pushToast(error.message || '发布失败，请先登录', 'error')
+  } finally {
+    submitting.value = false
+  }
+}
+
+function saveDraft() {
+  pushToast('草稿已保存到本地')
+}
+</script>
+
+<template>
+  <div class="publish">
+    <header class="nav">
+      <button class="nav-icon" aria-label="返回" @click="router.back()">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
+      </button>
+      <strong>发布</strong>
+      <button class="draft" @click="saveDraft">存草稿</button>
+    </header>
+
+    <section class="block">
+      <p class="block-title">发到哪个频道</p>
+      <div class="options">
+        <button
+          v-for="item in options"
+          :key="item.key"
+          class="option"
+          :class="{ on: channel === item.key }"
+          @click="channel = item.key"
+        >
+          <strong>{{ item.name }}</strong>
+          <span>{{ item.hint }}</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="editor">
+      <textarea
+        v-model="body"
+        maxlength="2000"
+        placeholder="分享此刻的校园……"
+        rows="6"
+      ></textarea>
+      <div class="counter">{{ body.length }} / 2000</div>
+    </section>
+
+    <section class="block">
+      <p class="block-title">添加图片（最多 5 张）</p>
+      <div class="gallery">
+        <div v-for="(url, index) in selected" :key="url" class="thumb pick">
+          <img :src="url" alt="图片" />
+          <button class="rm" @click="removeImage(index)">×</button>
+        </div>
+        <button
+          v-if="selected.length < 5"
+          class="thumb add"
+          :disabled="uploading"
+          @click="pickImage"
+        >
+          <span>{{ uploading ? '…' : '＋' }}</span>
+        </button>
+        <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden @change="onFile" />
+      </div>
+    </section>
+
+    <section class="anon" :class="{ on: anonymous }">
+      <div class="anon-copy">
+        <strong>匿名发布</strong>
+        <p>其他同学看不到你的真实身份。平台保留可溯源记录，仅用于安全合规核查。</p>
+      </div>
+      <button class="switch" :class="{ on: anonymous }" @click="anonymous = !anonymous">
+        <i></i>
+      </button>
+    </section>
+
+    <section class="notice">
+      <span class="shield">✓</span>
+      <p>发布即表示同意《社区规范》。树洞与匿名内容默认进入复审，通常 30 分钟内完成。</p>
+    </section>
+
+    <button class="btn btn-primary submit" :disabled="!canPublish" @click="submit">
+      {{ submitting ? '提交中…' : anonymous ? '匿名发布' : '发布' }}
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.publish {
+  padding: 12px 16px 30px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.nav-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--c-glass-strong);
+  border: 1px solid var(--c-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav strong {
+  font-size: 15px;
+}
+
+.draft {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-ink-3);
+  padding: 6px 8px;
+}
+
+.block-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-ink-2);
+  margin-bottom: 9px;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.option {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  transition: all 0.16s ease;
+}
+
+.option.on {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+  box-shadow: 0 6px 16px rgba(14, 165, 164, 0.1);
+}
+
+.option strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.option.on strong {
+  color: var(--c-primary-deep);
+}
+
+.option span {
+  font-size: 10px;
+  color: var(--c-ink-3);
+}
+
+.editor {
+  position: relative;
+  margin: 14px 0;
+  background: var(--c-surface);
+  border-radius: 16px;
+  border: 1px solid var(--c-line);
+  padding: 13px 13px 26px;
+}
+
+.editor textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  font-size: 15px;
+  line-height: 1.7;
+  background: transparent;
+}
+
+.editor textarea::placeholder {
+  color: var(--c-ink-3);
+}
+
+.counter {
+  position: absolute;
+  right: 13px;
+  bottom: 9px;
+  font-size: 10px;
+  color: var(--c-ink-3);
+}
+
+.gallery {
+  display: flex;
+  gap: 8px;
+}
+
+.thumb {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  flex: none;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid transparent;
+  overflow: hidden;
+  transition: all 0.16s ease;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gallery {
+  flex-wrap: wrap;
+}
+
+.thumb span {
+  font-size: 24px;
+}
+
+.thumb.picked {
+  border-color: var(--c-primary);
+}
+
+.thumb i {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+
+.thumb.add {
+  background: var(--c-surface-2);
+  border: 1px dashed var(--c-line-strong);
+  color: var(--c-ink-3);
+}
+
+.thumb.add span {
+  font-size: 22px;
+}
+
+.anon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+}
+
+.anon.on {
+  background: rgba(124, 108, 240, 0.16);
+  border-color: rgba(124, 108, 240, 0.3);
+}
+
+.anon-copy {
+  flex: 1;
+}
+
+.anon-copy strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.anon.on .anon-copy strong {
+  color: #8b7ff5;
+}
+
+.anon-copy p {
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--c-ink-3);
+}
+
+.switch {
+  width: 46px;
+  height: 27px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--c-line-strong);
+  padding: 3px;
+  transition: background 0.2s ease;
+}
+
+.switch i {
+  display: block;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--c-surface);
+  box-shadow: 0 2px 5px rgba(16, 48, 47, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.switch.on {
+  background: #6366f1;
+}
+
+.switch.on i {
+  transform: translateX(19px);
+}
+
+.notice {
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--c-surface-2);
+  margin-bottom: 18px;
+}
+
+.notice p {
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--c-ink-3);
+}
+
+.shield {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.submit {
+  width: 100%;
+  height: 48px;
+}
+
+.submit:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+</style>

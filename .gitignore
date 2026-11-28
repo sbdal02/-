@@ -1,0 +1,10 @@
+campus-wall-demo/node_modules/
+campus-wall-demo/dist/
+campus-wall-demo/server/.env
+campus-wall-demo/server/data/db.json
+campus-wall-demo/server/uploads/
+.git-old-backup/
+backups/
+*.tar.gz
+*.zip
+*.log
