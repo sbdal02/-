@@ -37,8 +37,12 @@ export const api = {
   toggleFavorite: (id) => request(`/api/posts/${id}/favorite`, { method: 'POST' }),
   favorites: () => request('/api/favorites'),
   comments: (id) => request(`/api/posts/${id}/comments`),
-  addComment: (id, body, anonymous, parentId, replyToName) =>
-    request(`/api/posts/${id}/comments`, { method: 'POST', body: { body, anonymous, parentId, replyToName } }),
+  addComment: (id, body, anonymous, parentId, replyToName, images, mentions) =>
+    request(`/api/posts/${id}/comments`, {
+      method: 'POST',
+      body: { body, anonymous, parentId, replyToName, images, mentions }
+    }),
+  compose: (payload) => request('/api/ai/compose', { method: 'POST', body: payload }),
   deleteComment: (id) => request(`/api/comments/${id}`, { method: 'DELETE' }),
 
   lost: (keyword = '') => request(`/api/lost?${new URLSearchParams({ keyword })}`),

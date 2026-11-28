@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { channels, publishPostAsync, pushToast } from '../store'
 import { api } from '../api'
 import { compressImage } from '../image'
+import MentionPicker from '../components/MentionPicker.vue'
+import EmojiPicker from '../components/EmojiPicker.vue'
 
 const router = useRouter()
 const channel = ref('treehole')
@@ -13,6 +15,26 @@ const selected = ref([])
 const fileInput = ref(null)
 const uploading = ref(false)
 const submitting = ref(false)
+const visibility = ref('public')
+const mentions = ref([])
+const showMention = ref(false)
+const showEmoji = ref(false)
+const showCompose = ref(false)
+const composeMode = ref('auto')
+const composeTopic = ref('')
+const composing = ref(false)
+
+const visibilityOptions = [
+  { key: 'public', name: '公开', hint: '所有同学可见' },
+  { key: 'friends', name: '仅好友', hint: '仅好友可见' },
+  { key: 'private', name: '私密', hint: '仅自己可见' }
+]
+
+const composeModes = [
+  { key: 'auto', name: '自动生成' },
+  { key: 'topic', name: '按主题' },
+  { key: 'polish', name: '润色草稿' }
+]
 
 const options = [
   { key: 'treehole', name: '树洞', hint: '匿名情绪与日常' },
@@ -96,6 +118,8 @@ async function submit() {
       channel: channel.value,
       body: body.value.trim(),
       anonymous: anonymous.value,
+      visibility: visibility.value,
+      mentions: mentions.value,
       images: selected.value
     })
     pushToast(anonymous.value ? '已匿名提交' : '已发布，所有同学都能看到')
@@ -109,6 +133,42 @@ async function submit() {
 
 function saveDraft() {
   pushToast('草稿已保存到本地')
+}
+
+function addMention(item) {
+  showMention.value = false
+  if (item.type === 'ai') {
+    if (!mentions.value.includes('ai')) mentions.value.push('ai')
+    body.value = `${body.value}${body.value && !body.value.endsWith(' ') ? ' ' : ''}@小墙AI `
+  } else {
+    if (!mentions.value.includes(item.id)) mentions.value.push(item.id)
+    body.value = `${body.value}${body.value && !body.value.endsWith(' ') ? ' ' : ''}@${item.name} `
+  }
+}
+
+function insertEmoji(emoji) {
+  showEmoji.value = false
+  body.value += emoji
+}
+
+async function runCompose() {
+  if (composing.value) return
+  composing.value = true
+  try {
+    const res = await api.compose({
+      mode: composeMode.value,
+      channel: channels.find((c) => c.key === channel.value)?.name || channel.value,
+      topic: composeTopic.value,
+      draft: body.value
+    })
+    body.value = res.content
+    showCompose.value = false
+    pushToast('文案已生成，可继续修改')
+  } catch (error) {
+    pushToast(error.message || '生成失败', 'error')
+  } finally {
+    composing.value = false
+  }
 }
 </script>
 
@@ -148,6 +208,12 @@ function saveDraft() {
       <div class="counter">{{ body.length }} / 2000</div>
     </section>
 
+    <div class="compose-tools">
+      <button class="tool-chip" @click="showCompose = true">✨ AI 帮写</button>
+      <button class="tool-chip" @click="showMention = true">@ 提及</button>
+      <button class="tool-chip" @click="showEmoji = true">😊 表情</button>
+    </div>
+
     <section class="block">
       <p class="block-title">添加图片（最多 5 张）</p>
       <div class="gallery">
@@ -164,6 +230,22 @@ function saveDraft() {
           <span>{{ uploading ? '…' : '＋' }}</span>
         </button>
         <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden @change="onFile" />
+      </div>
+    </section>
+
+    <section class="block">
+      <p class="block-title">谁可以看</p>
+      <div class="vis-row">
+        <button
+          v-for="v in visibilityOptions"
+          :key="v.key"
+          class="vis-btn"
+          :class="{ on: visibility === v.key }"
+          @click="visibility = v.key"
+        >
+          <strong>{{ v.name }}</strong>
+          <span>{{ v.hint }}</span>
+        </button>
       </div>
     </section>
 
@@ -196,6 +278,40 @@ function saveDraft() {
         <button v-if="selected.length > 1" class="pv-nav" aria-label="上一张" @click="prevPreview">‹</button>
         <button class="pv-del" @click="removePreview">删除这张</button>
         <button v-if="selected.length > 1" class="pv-nav" aria-label="下一张" @click="nextPreview">›</button>
+      </div>
+    </div>
+
+    <MentionPicker v-if="showMention" @select="addMention" @close="showMention = false" />
+    <EmojiPicker v-if="showEmoji" @pick="insertEmoji" @close="showEmoji = false" />
+
+    <div v-if="showCompose" class="compose-mask" @click.self="showCompose = false">
+      <div class="compose-sheet">
+        <div class="cs-head">
+          <strong>AI 帮写</strong>
+          <button class="cs-close" aria-label="关闭" @click="showCompose = false">×</button>
+        </div>
+        <div class="cs-tabs">
+          <button
+            v-for="m in composeModes"
+            :key="m.key"
+            class="cs-tab"
+            :class="{ on: composeMode === m.key }"
+            @click="composeMode = m.key"
+          >
+            {{ m.name }}
+          </button>
+        </div>
+        <input
+          v-if="composeMode === 'topic'"
+          v-model="composeTopic"
+          class="cs-input"
+          placeholder="输入主题，例如：食堂新窗口、期末复习、社团招新"
+        />
+        <p v-if="composeMode === 'auto'" class="cs-hint">将根据所选频道自动生成一条校园动态文案</p>
+        <p v-if="composeMode === 'polish'" class="cs-hint">将润色当前草稿（{{ body.length }} 字），保留原意并更自然</p>
+        <button class="cs-go" :disabled="composing" @click="runCompose">
+          {{ composing ? '生成中…' : '生成文案' }}
+        </button>
       </div>
     </div>
   </div>
@@ -587,5 +703,152 @@ function saveDraft() {
 .submit:disabled {
   opacity: 0.45;
   box-shadow: none;
+}
+
+.compose-tools {
+  display: flex;
+  gap: 8px;
+  margin: -4px 0 14px;
+  flex-wrap: wrap;
+}
+
+.tool-chip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.vis-row {
+  display: flex;
+  gap: 8px;
+}
+
+.vis-btn {
+  flex: 1;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  transition: all 0.16s ease;
+}
+
+.vis-btn strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+
+.vis-btn span {
+  font-size: 10px;
+  color: var(--c-ink-3);
+}
+
+.vis-btn.on {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.vis-btn.on strong {
+  color: var(--c-primary-deep);
+}
+
+.compose-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: rgba(9, 42, 40, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.compose-sheet {
+  width: 100%;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--c-surface);
+}
+
+.cs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.cs-head strong {
+  font-size: 16px;
+}
+
+.cs-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+  color: var(--c-ink-2);
+  font-size: 18px;
+}
+
+.cs-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--c-surface-2);
+  margin-bottom: 12px;
+}
+
+.cs-tab {
+  flex: 1;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-ink-3);
+}
+
+.cs-tab.on {
+  background: var(--c-surface);
+  color: var(--c-primary-deep);
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface-2);
+  color: var(--c-ink);
+  font-size: 13px;
+  outline: none;
+  margin-bottom: 10px;
+}
+
+.cs-hint {
+  font-size: 11px;
+  color: var(--c-ink-3);
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+.cs-go {
+  width: 100%;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--c-primary), var(--c-accent-2));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cs-go:disabled {
+  opacity: 0.6;
 }
 </style>

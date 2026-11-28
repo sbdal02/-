@@ -56,6 +56,8 @@ function isImageAvatar(value) {
         <div class="name-row">
           <span class="name">{{ post.anonymous ? (post.anonName || post.author) : post.author }}</span>
           <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
+          <span v-if="post.visibility === 'private'" class="tag tag-vis">私密</span>
+          <span v-else-if="post.visibility === 'friends'" class="tag tag-vis">仅好友</span>
           <span v-if="post.mine" class="tag tag-mine">我发布的</span>
         </div>
         <div class="meta">
@@ -210,6 +212,11 @@ function isImageAvatar(value) {
 .tag-channel {
   background: var(--c-surface-2);
   color: var(--c-primary-deep);
+}
+
+.tag-vis {
+  background: var(--c-surface-2);
+  color: var(--c-ink-3);
 }
 
 .meta .time {

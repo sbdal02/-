@@ -14,6 +14,7 @@ import {
   changePassword
 } from './auth.js'
 import { textToSpeech, speechToText } from './voice.js'
+import { callDeepSeek } from './llm.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const uploadsDir = join(__dirname, 'uploads')
@@ -71,6 +72,7 @@ function sanitizeText(value, maxLen = 500) {
 }
 
 const commentRate = new Map()
+const composeRate = new Map()
 
 function checkCommentRate(userId) {
   const now = Date.now()
@@ -81,8 +83,108 @@ function checkCommentRate(userId) {
   commentRate.set(userId, now)
 }
 
+function notifyUser(db, userId, type, title, body) {
+  if (!userId || userId < 0) return
+  db.systemMessages = db.systemMessages || []
+  db.systemMessages.push({
+    id: nextId('sysMsg'),
+    userId,
+    type,
+    title,
+    body,
+    read: false,
+    createdAt: Date.now()
+  })
+}
+
+function parseMentionIds(list) {
+  if (!Array.isArray(list)) return []
+  const ids = list
+    .map((v) => (v === 'ai' ? 'ai' : Number(v)))
+    .filter((v) => v === 'ai' || (Number.isFinite(v) && v > 0))
+  return [...new Set(ids)].slice(0, 10)
+}
+
+function canViewPost(post, viewerId, db) {
+  const visibility = post.visibility || 'public'
+  if (visibility === 'public') return true
+  if (!viewerId) return false
+  if (post.userId === viewerId) return true
+  if (visibility === 'private') return false
+  if (visibility === 'friends') {
+    return db.friendships.some(
+      (f) => f.userId === post.userId && f.friendId === viewerId && (f.status || 'accepted') === 'accepted'
+    )
+  }
+  return true
+}
+
+function notifyMentions(db, fromUser, mentionIds, scene, post) {
+  const ids = (mentionIds || []).filter((v) => v !== 'ai')
+  ids.forEach((uid) => {
+    if (uid === fromUser.id) return
+    const target = db.users.find((u) => u.id === uid)
+    if (!target) return
+    notifyUser(
+      db,
+      uid,
+      'mention',
+      `${fromUser.nickname} 在${scene}中提到了你`,
+      `帖子：${String(post.body || '').slice(0, 40)}${String(post.body || '').length > 40 ? '…' : ''}`
+    )
+  })
+}
+
+function aiCommentRecord(postId, text, parentId = null, replyToName = '') {
+  return {
+    id: nextId('comment'),
+    postId,
+    userId: -1,
+    authorName: '小墙AI',
+    authorAvatar: '✦',
+    anonymous: false,
+    ai: true,
+    parentId,
+    replyToName,
+    images: [],
+    mentions: [],
+    body: sanitizeText(text, 200),
+    createdAt: Date.now()
+  }
+}
+
+async function generateAiComment(post) {
+  const reply = await callDeepSeek([
+    {
+      role: 'system',
+      content: '你是吐职院校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话评论下面这条校园动态，像同学间的回应，不超过 60 字。只输出评论内容。'
+    },
+    { role: 'user', content: `动态内容：${String(post.body || '').slice(0, 500)}` }
+  ])
+  const db = loadDb()
+  db.comments.push(aiCommentRecord(post.id, reply))
+  saveDb()
+}
+
+async function generateAiReply(comment, post) {
+  const reply = await callDeepSeek([
+    {
+      role: 'system',
+      content: '你是吐职院校园墙的 AI 助手「小墙AI」。请用 1-2 句友善自然的话回复这条评论，不超过 60 字。只输出回复内容。'
+    },
+    {
+      role: 'user',
+      content: `帖子：${String(post.body || '').slice(0, 200)}\n评论：${String(comment.body || '').slice(0, 200)}`
+    }
+  ])
+  const db = loadDb()
+  db.comments.push(aiCommentRecord(comment.postId, reply, comment.parentId || comment.id, comment.authorName))
+  saveDb()
+}
+
 function collectCommentIds(db, rootId) {
   const ids = new Set([String(rootId)])
+
   let changed = true
   while (changed) {
     changed = false
@@ -108,6 +210,8 @@ function decoratePost(post, db, viewerId) {
     body: post.body || '',
     images: post.images || [],
     anonymous,
+    visibility: post.visibility || 'public',
+    mentions: post.mentions || [],
     authorName: anonymous ? '匿名同学' : author?.nickname || post.authorName || '同学',
     authorAvatar: anonymous ? '匿' : author?.avatar || '同',
     authorId: anonymous && !isOwner ? null : post.userId,
@@ -352,6 +456,36 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (path === '/api/ai/compose' && method === 'POST') {
+      const user = requireUser(req)
+      const now = Date.now()
+      const last = composeRate.get(user.id) || 0
+      if (now - last < 8000) {
+        throw Object.assign(new Error('生成太频繁，请稍等片刻'), { status: 429 })
+      }
+      composeRate.set(user.id, now)
+      const mode = String(body.mode || 'auto')
+      const channel = String(body.channel || '')
+      const topic = sanitizeText(body.topic, 100)
+      const draft = sanitizeText(body.draft, 1500)
+      let prompt
+      if (mode === 'topic') {
+        if (!topic) throw new Error('请先填写主题')
+        prompt = `请为校园墙「${channel || '校园生活'}」频道写一条 60-120 字的动态文案。主题：${topic}。要求：口语化、有画面感、贴近大学生日常，最后可带 1-3 个 #话题 标签。只输出文案本身，不要解释。`
+      } else if (mode === 'polish') {
+        if (!draft) throw new Error('请先输入草稿内容')
+        prompt = `请润色下面这条校园动态文案：保持原意，让表达更自然、有感染力，控制在 150 字以内。只输出润色后的文案：\n${draft}`
+      } else {
+        prompt = `请为校园墙「${channel || '校园生活'}」频道创作一条 40-100 字的动态文案，内容贴近吐鲁番职业技术学院学生的日常（学习、食堂、宿舍、社团活动等）。口语化、自然。只输出文案本身。`
+      }
+      const content = await callDeepSeek([
+        { role: 'system', content: '你是校园墙文案助手。用简体中文输出简洁自然的文案，不要解释，不要加引号。' },
+        { role: 'user', content: prompt }
+      ])
+      json(res, { content })
+      return true
+    }
+
     if (path === '/api/me/stats' && method === 'GET') {
       const user = requireUser(req)
       const db = loadDb()
@@ -413,6 +547,7 @@ export async function handleApi(req, res) {
           `${p.title} ${p.body} ${(p.tags || []).join(' ')}`.toLowerCase().includes(keyword)
         )
       }
+      list = list.filter((p) => canViewPost(p, viewer?.id, db))
       json(res, { posts: list.map((p) => decoratePost(p, db, viewer?.id)) })
       return true
     }
@@ -430,11 +565,19 @@ export async function handleApi(req, res) {
         title: sanitizeText(body.title, 60),
         body: sanitizeText(body.body, 2000),
         images: Array.isArray(body.images) ? body.images.slice(0, 5) : [],
+        visibility: ['public', 'friends', 'private'].includes(body.visibility) ? body.visibility : 'public',
+        mentions: parseMentionIds(body.mentions),
         likes: [],
         createdAt: Date.now()
       }
       db.posts.push(post)
+      notifyMentions(db, user, post.mentions, '动态', post)
       saveDb()
+      if (post.mentions.includes('ai')) {
+        setTimeout(() => {
+          generateAiComment(post).catch(() => {})
+        }, 600)
+      }
       json(res, { post: decoratePost(post, db, user.id) })
       return true
     }
@@ -444,6 +587,9 @@ export async function handleApi(req, res) {
       const viewer = currentUser(req)
       const post = db.posts.find((p) => String(p.id) === parts[2])
       if (!post) throw Object.assign(new Error('帖子不存在'), { status: 404 })
+      if (!canViewPost(post, viewer?.id, db)) {
+        throw Object.assign(new Error('该内容不可见'), { status: 403 })
+      }
       json(res, { post: decoratePost(post, db, viewer?.id) })
       return true
     }
@@ -546,6 +692,9 @@ export async function handleApi(req, res) {
             authorName: anonymous ? '匿名同学' : c.authorName,
             authorAvatar: anonymous ? '匿' : c.authorAvatar,
             anonymous,
+            ai: Boolean(c.ai),
+            images: c.images || [],
+            mentions: c.mentions || [],
             body: c.body,
             createdAt: c.createdAt,
             canDelete: isMine || isPostOwner || Boolean(user.isAdmin)
@@ -576,6 +725,10 @@ export async function handleApi(req, res) {
         replyToName = sanitizeText(body.replyToName, 20) || replyToName
       }
       const anonymous = Boolean(body.anonymous)
+      const images = Array.isArray(body.images)
+        ? body.images.filter((u) => typeof u === 'string' && u.startsWith('/uploads/')).slice(0, 3)
+        : []
+      const mentions = parseMentionIds(body.mentions)
       const comment = {
         id: nextId('comment'),
         postId: post.id,
@@ -585,11 +738,19 @@ export async function handleApi(req, res) {
         anonymous,
         parentId,
         replyToName,
+        images,
+        mentions,
         body: text,
         createdAt: Date.now()
       }
       db.comments.push(comment)
+      notifyMentions(db, user, mentions, '评论', post)
       saveDb()
+      if (mentions.includes('ai')) {
+        setTimeout(() => {
+          generateAiReply(comment, post).catch(() => {})
+        }, 600)
+      }
       json(res, {
         comment: {
           ...comment,
@@ -838,6 +999,7 @@ export async function handleApi(req, res) {
         })
       const posts = db.posts
         .filter((p) => !p.deleted)
+        .filter((p) => canViewPost(p, user.id, db))
         .filter((p) => String(p.body || '').toLowerCase().includes(q))
         .slice()
         .sort((a, b) => b.createdAt - a.createdAt)

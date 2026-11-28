@@ -1,8 +1,11 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { pushToast } from '../store'
 import { api, getToken } from '../api'
+import { compressImage } from '../image'
+import MentionPicker from '../components/MentionPicker.vue'
+import EmojiPicker from '../components/EmojiPicker.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,6 +21,14 @@ const commentFocused = ref(false)
 const loading = ref(true)
 const replyTarget = ref(null)
 const inputRef = ref(null)
+const commentImages = ref([])
+const commentMentions = ref([])
+const showMention = ref(false)
+const showEmoji = ref(false)
+const uploadingImage = ref(false)
+const commentFileInput = ref(null)
+const previewImg = ref('')
+let commentTimer = null
 
 const topComments = computed(() => comments.value.filter((c) => !c.parentId))
 
@@ -39,6 +50,88 @@ function startReply(item, parentId) {
 function cancelReply() {
   replyTarget.value = null
 }
+
+function addCommentMention(item) {
+  showMention.value = false
+  if (item.type === 'ai') {
+    if (!commentMentions.value.includes('ai')) commentMentions.value.push('ai')
+    comment.value = `${comment.value}${comment.value && !comment.value.endsWith(' ') ? ' ' : ''}@小墙AI `
+  } else {
+    if (!commentMentions.value.includes(item.id)) commentMentions.value.push(item.id)
+    comment.value = `${comment.value}${comment.value && !comment.value.endsWith(' ') ? ' ' : ''}@${item.name} `
+  }
+  nextTick(() => {
+    if (inputRef.value) inputRef.value.focus()
+  })
+}
+
+function insertCommentEmoji(emoji) {
+  showEmoji.value = false
+  comment.value += emoji
+  nextTick(() => {
+    if (inputRef.value) inputRef.value.focus()
+  })
+}
+
+function pickCommentImage() {
+  if (commentImages.value.length >= 3) {
+    pushToast('评论最多 3 张图片', 'error')
+    return
+  }
+  if (commentFileInput.value) commentFileInput.value.click()
+}
+
+async function onCommentImage(event) {
+  const file = event.target.files && event.target.files[0]
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    pushToast('请选择图片文件', 'error')
+    return
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    pushToast('照片太大了，请换一张', 'error')
+    return
+  }
+  uploadingImage.value = true
+  try {
+    const dataUri = await compressImage(file, { maxSize: 1024, quality: 0.78 })
+    const { url } = await api.upload(dataUri)
+    commentImages.value.push(url)
+  } catch (error) {
+    pushToast(error.message || '图片上传失败', 'error')
+  } finally {
+    uploadingImage.value = false
+  }
+  event.target.value = ''
+}
+
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function renderBody(text) {
+  return escapeHtml(text).replace(/@([^\s@]{1,20})/g, '<span class="mention">@$1</span>')
+}
+
+function startCommentPolling() {
+  stopCommentPolling()
+  commentTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') refreshComments()
+  }, 6000)
+}
+
+function stopCommentPolling() {
+  if (commentTimer) {
+    window.clearInterval(commentTimer)
+    commentTimer = null
+  }
+}
+
+onBeforeUnmount(stopCommentPolling)
 
 const reasons = ['人身攻击 / 网暴', '隐私泄露 / 人肉', '不实信息 / 谣言', '色情低俗', '广告 / 诈骗', '其他违规']
 
@@ -84,6 +177,9 @@ function mapComment(data) {
     parentId: data.parentId || null,
     replyToName: data.replyToName || '',
     canDelete: Boolean(data.canDelete),
+    ai: Boolean(data.ai),
+    images: data.images || [],
+    mentions: data.mentions || [],
     body: data.body,
     time: timeText(data.createdAt),
     likes: 0
@@ -110,7 +206,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  startCommentPolling()
+})
 
 async function like() {
   if (!post.value) return
@@ -136,10 +235,14 @@ async function send() {
       value,
       anonComment.value,
       replyTarget.value ? replyTarget.value.parentId : null,
-      replyTarget.value ? replyTarget.value.name : ''
+      replyTarget.value ? replyTarget.value.name : '',
+      commentImages.value,
+      commentMentions.value
     )
     comments.value.push(mapComment(res.comment))
     comment.value = ''
+    commentImages.value = []
+    commentMentions.value = []
     replyTarget.value = null
     commentFocused.value = false
     pushToast(anonComment.value ? '匿名评论已发布' : '评论已发布')
@@ -225,6 +328,8 @@ function submitReport() {
       </div>
 
       <p class="timestamp">吐鲁番职业技术学院</p>
+      <p v-if="post.visibility === 'private'" class="vis-note">私密 · 仅自己可见</p>
+      <p v-else-if="post.visibility === 'friends'" class="vis-note">仅好友可见</p>
 
       <div class="stats">
         <button class="like" :class="{ on: post.liked }" @click="like">
@@ -250,11 +355,15 @@ function submitReport() {
         <div class="c-main">
           <div class="c-top">
             <strong>{{ item.author }}</strong>
-            <span v-if="item.anonymous" class="tag-anon">匿名</span>
+            <span v-if="item.ai" class="tag-ai">AI</span>
+            <span v-else-if="item.anonymous" class="tag-anon">匿名</span>
             <span v-else class="tag-real">实名</span>
             <span class="time">{{ item.time }}</span>
           </div>
-          <p>{{ item.body }}</p>
+          <p v-html="renderBody(item.body)"></p>
+          <div v-if="item.images && item.images.length" class="c-images">
+            <img v-for="(img, i) in item.images" :key="i" :src="img" alt="评论图片" @click.stop="previewImg = img" />
+          </div>
           <div class="c-actions">
             <span>♡ {{ item.likes }}</span>
             <button class="c-act" @click="startReply(item)">回复</button>
@@ -270,13 +379,18 @@ function submitReport() {
               <div class="c-main">
                 <div class="c-top">
                   <strong>{{ reply.author }}</strong>
-                  <span v-if="reply.anonymous" class="tag-anon">匿名</span>
+                  <span v-if="reply.ai" class="tag-ai">AI</span>
+                  <span v-else-if="reply.anonymous" class="tag-anon">匿名</span>
                   <span v-else class="tag-real">实名</span>
                   <span class="time">{{ reply.time }}</span>
                 </div>
                 <p>
-                  <span v-if="reply.replyToName" class="reply-to">回复 @{{ reply.replyToName }}：</span>{{ reply.body }}
+                  <span v-if="reply.replyToName" class="reply-to">回复 @{{ reply.replyToName }}：</span>
+                  <span v-html="renderBody(reply.body)"></span>
                 </p>
+                <div v-if="reply.images && reply.images.length" class="c-images">
+                  <img v-for="(img, i) in reply.images" :key="i" :src="img" alt="评论图片" @click.stop="previewImg = img" />
+                </div>
                 <div class="c-actions">
                   <button class="c-act" @click="startReply(reply, item.id)">回复</button>
                   <button v-if="reply.canDelete" class="c-del" @click="removeComment(reply)">删除</button>
@@ -293,6 +407,21 @@ function submitReport() {
     <div v-if="replyTarget" class="reply-tip">
       <span>正在回复 <strong>@{{ replyTarget.name }}</strong></span>
       <button class="cancel-reply" @click="cancelReply">取消</button>
+    </div>
+
+    <div class="comment-tools">
+      <button class="tool-mini" aria-label="提及" @click="showMention = true">@</button>
+      <button class="tool-mini" aria-label="表情" @click="showEmoji = true">😊</button>
+      <button class="tool-mini" aria-label="添加图片" :disabled="uploadingImage" @click="pickCommentImage">
+        {{ uploadingImage ? '…' : '🖼' }}
+      </button>
+      <div v-if="commentImages.length" class="c-img-strip">
+        <div v-for="(img, i) in commentImages" :key="img" class="c-img-thumb">
+          <img :src="img" alt="待发送图片" />
+          <button class="c-img-rm" aria-label="移除图片" @click="commentImages.splice(i, 1)">×</button>
+        </div>
+      </div>
+      <input ref="commentFileInput" type="file" accept="image/*" hidden @change="onCommentImage" />
     </div>
 
     <div class="comment-bar" :class="{ focus: commentFocused }">
@@ -336,6 +465,14 @@ function submitReport() {
     <transition name="fade">
       <div v-if="reported" class="reported-flag">已举报 · 处理中</div>
     </transition>
+
+    <MentionPicker v-if="showMention" @select="addCommentMention" @close="showMention = false" />
+    <EmojiPicker v-if="showEmoji" @pick="insertCommentEmoji" @close="showEmoji = false" />
+
+    <div v-if="previewImg" class="img-preview" @click.self="previewImg = ''">
+      <img :src="previewImg" alt="预览" />
+      <button class="ip-close" aria-label="关闭" @click="previewImg = ''">×</button>
+    </div>
   </div>
 
   <div v-else class="empty">内容不存在或已被删除</div>
@@ -662,6 +799,133 @@ function submitReport() {
 .tag-anon {
   background: var(--c-primary-soft);
   color: var(--c-primary-deep);
+}
+
+.tag-ai {
+  background: rgba(124, 108, 240, 0.16);
+  color: #8b7ff5;
+}
+
+.mention {
+  color: var(--c-primary-deep);
+  font-weight: 600;
+}
+
+.c-images {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.c-images img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.comment-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 0;
+  flex-wrap: wrap;
+}
+
+.tool-mini {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-mini:disabled {
+  opacity: 0.6;
+}
+
+.c-img-strip {
+  display: flex;
+  gap: 6px;
+}
+
+.c-img-thumb {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.c-img-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.c-img-rm {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(10, 26, 24, 0.7);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.img-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 12, 11, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.img-preview img {
+  max-width: 100%;
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.ip-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 19px;
+}
+
+.vis-note {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  color: var(--c-ink-3);
 }
 
 .tag-real {
