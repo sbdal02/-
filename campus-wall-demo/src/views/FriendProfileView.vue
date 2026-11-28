@@ -189,16 +189,17 @@ function openPost(post) {
           <svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1.5 3.5H20l-1.5 4H9" /></svg>
           <span>举报</span>
         </button>
-        <div class="act" @click="togglePref('pinned')">
-          <svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 4 4H6l4-4z" /><path d="M12 13v7" /></svg>
-          <span>置顶聊天</span>
+      </section>
+
+      <section class="pref-row">
+        <button class="pref-chip" :class="{ on: pinned }" :disabled="acting" @click="togglePref('pinned')">
+          <span class="pc-label">置顶聊天</span>
           <span class="switch" :class="{ on: pinned }"><i></i></span>
-        </div>
-        <div class="act" @click="togglePref('muted')">
-          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a3 3 0 0 1 0 6" /></svg>
-          <span>消息免打扰</span>
+        </button>
+        <button class="pref-chip" :class="{ on: muted }" :disabled="acting" @click="togglePref('muted')">
+          <span class="pc-label">消息免打扰</span>
           <span class="switch" :class="{ on: muted }"><i></i></span>
-        </div>
+        </button>
       </section>
 
       <section class="card danger">
@@ -373,10 +374,47 @@ function openPost(post) {
   white-space: nowrap;
 }
 
+.pref-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pref-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  box-shadow: 0 6px 18px rgba(9, 42, 40, 0.04);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.pref-chip.on {
+  background: var(--c-primary-soft);
+  border-color: rgba(20, 184, 166, 0.32);
+}
+
+.pref-chip:disabled {
+  opacity: 0.65;
+}
+
+.pc-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--c-ink);
+  white-space: nowrap;
+}
+
 .switch {
   flex: none;
-  width: 40px;
-  height: 24px;
+  width: 34px;
+  height: 20px;
   border-radius: 999px;
   background: var(--c-line-strong);
   position: relative;
@@ -387,8 +425,8 @@ function openPost(post) {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
@@ -400,7 +438,7 @@ function openPost(post) {
 }
 
 .switch.on i {
-  left: 18px;
+  left: 16px;
 }
 
 .danger-btn {
