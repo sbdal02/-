@@ -5,6 +5,8 @@ import Avatar from '../components/Avatar.vue'
 import PostCard from '../components/PostCard.vue'
 import { pushToast } from '../store'
 import { api } from '../api'
+import WallpaperPicker from '../components/WallpaperPicker.vue'
+import { chatWall } from '../wallpaper'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,6 +21,7 @@ const isFriend = ref(false)
 const showRemark = ref(false)
 const remarkDraft = ref('')
 const showReport = ref(false)
+const showWallpaper = ref(false)
 const reportReason = ref('')
 const acting = ref(false)
 
@@ -189,7 +192,14 @@ function openPost(post) {
           <svg viewBox="0 0 24 24"><path d="M4 21V4h11l-1.5 3.5H20l-1.5 4H9" /></svg>
           <span>举报</span>
         </button>
+        <button class="act" @click="showWallpaper = true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4 18l4.5-4.5 3.5 3.5 3-3L20 18" /></svg>
+          <span>聊天壁纸</span>
+          <em>{{ chatWall ? '已自定义' : '默认' }}</em>
+        </button>
       </section>
+
+      <WallpaperPicker v-if="showWallpaper" target="chat" @close="showWallpaper = false" />
 
       <section class="pref-row">
         <button class="pref-chip" :class="{ on: pinned }" :disabled="acting" @click="togglePref('pinned')">

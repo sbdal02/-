@@ -6,6 +6,7 @@ import EmojiPicker from '../components/EmojiPicker.vue'
 import { currentUser, pushToast } from '../store'
 import { api, getToken } from '../api'
 import { compressImage } from '../image'
+import { wallStyle } from '../wallpaper'
 
 const route = useRoute()
 const router = useRouter()
@@ -289,7 +290,7 @@ function downloadFile(file) {
 </script>
 
 <template>
-  <div class="chat">
+  <div class="chat" :style="wallStyle('chat')">
     <header class="nav">
       <button class="nav-icon" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
