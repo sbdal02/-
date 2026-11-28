@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { pushToast, currentUser } from '../store'
 import { api, getToken } from '../api'
 import { compressImage } from '../image'
+import { i18n } from '../i18n'
 import { PROVIDER_PRESETS } from '../agentProviders'
 
 const router = useRouter()
@@ -140,7 +141,7 @@ async function callAgent(payload) {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {})
     },
-    body: JSON.stringify({ ...payload, conversationId: currentConv.value?.id })
+    body: JSON.stringify({ ...payload, conversationId: currentConv.value?.id, lang: i18n.global.locale.value })
   })
   const data = await resp.json()
   if (!resp.ok) throw new Error(data.error || '智能体请求失败')

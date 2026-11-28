@@ -1,45 +1,84 @@
 <script setup>
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import pkg from '../../package.json'
 
 const router = useRouter()
+const { t } = useI18n()
+const version = pkg.version || '1.0.0'
+const buildDate = '2026-11-28'
 </script>
 
 <template>
   <div class="about-page">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="back" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
-      <span class="nav-title">关于</span>
+      <span class="nav-title">{{ t('about.title') }}</span>
       <span class="nav-spacer"></span>
     </header>
 
     <section class="brand-card">
       <div class="logo">火</div>
       <h2>火洲校园墙</h2>
-      <p class="ver">HUOZHOU · v1.0</p>
-      <p class="desc">
-        面向吐鲁番本地在校学生的校园信息服务平台：发布动态、树洞倾诉、二手交易、失物招领，
-        还有小墙AI 随时帮你办事。
-      </p>
+      <p class="ver">HUOZHOU · v{{ version }}</p>
+      <p class="desc">{{ t('about.feature1') }}</p>
+      <div class="ver-row">
+        <span>{{ t('about.version') }}</span>
+        <strong>v{{ version }}</strong>
+      </div>
+      <div class="ver-row">
+        <span>{{ t('about.build') }}</span>
+        <strong>{{ buildDate }}</strong>
+      </div>
     </section>
 
+    <p class="sec-title">{{ t('about.features') }}</p>
+    <section class="info-card">
+      <div class="feature">
+        <span class="fi">1</span>
+        <p>{{ t('about.feature1') }}</p>
+      </div>
+      <div class="feature">
+        <span class="fi">2</span>
+        <p>{{ t('about.feature2') }}</p>
+      </div>
+      <div class="feature">
+        <span class="fi">3</span>
+        <p>{{ t('about.feature3') }}</p>
+      </div>
+    </section>
+
+    <p class="sec-title">{{ t('about.changelog') }}</p>
+    <section class="info-card">
+      <div class="log">
+        <span class="ver-tag">v{{ version }}</span>
+        <div>
+          <p>{{ t('about.change1') }}</p>
+          <p>{{ t('about.change2') }}</p>
+        </div>
+      </div>
+      <div class="log-date">{{ buildDate }}</div>
+    </section>
+
+    <p class="sec-title">{{ t('about.serviceScope') }}</p>
     <section class="info-card">
       <div class="row">
-        <span>服务范围</span>
-        <strong>仅限吐鲁番本地在校学生（邮箱注册认证）</strong>
+        <span>{{ t('about.serviceScope') }}</span>
+        <strong>{{ t('about.serviceScopeValue') }}</strong>
       </div>
       <div class="row">
-        <span>内容安全</span>
-        <strong>违规内容可被举报，管理员实时处置</strong>
+        <span>{{ t('about.contentSafety') }}</span>
+        <strong>{{ t('about.contentSafetyValue') }}</strong>
       </div>
       <div class="row">
-        <span>联系我们</span>
-        <strong>通过「我的 - 意见反馈」留言</strong>
+        <span>{{ t('about.contact') }}</span>
+        <strong>{{ t('about.contactValue') }}</strong>
       </div>
     </section>
 
-    <p class="foot">火洲校园墙 · 让校园生活更好玩</p>
+    <p class="foot">{{ t('about.slogan') }}</p>
   </div>
 </template>
 
@@ -86,7 +125,7 @@ const router = useRouter()
 }
 
 .brand-card {
-  padding: 26px 20px;
+  padding: 26px 20px 18px;
   border-radius: 20px;
   background: var(--c-surface);
   border: 1px solid var(--c-line);
@@ -129,13 +168,108 @@ const router = useRouter()
   margin-top: 14px;
 }
 
+.ver-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--c-line);
+  font-size: 11.5px;
+  color: var(--c-ink-3);
+}
+
+.ver-row:first-of-type {
+  margin-top: 14px;
+}
+
+.ver-row strong {
+  color: var(--c-ink);
+  font-weight: 700;
+}
+
+.sec-title {
+  margin: 18px 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-ink-3);
+  letter-spacing: 0.04em;
+}
+
 .info-card {
-  margin-top: 12px;
   border-radius: 20px;
   background: var(--c-surface);
   border: 1px solid var(--c-line);
   box-shadow: 0 8px 24px rgba(9, 42, 40, 0.05);
   overflow: hidden;
+}
+
+.feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.feature:last-child {
+  border-bottom: none;
+}
+
+.fi {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--c-ink-2);
+}
+
+.log {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px 8px;
+}
+
+.ver-tag {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--c-primary-soft);
+  color: var(--c-primary-deep);
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+}
+
+.log p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--c-ink-2);
+}
+
+.log p + p {
+  margin-top: 4px;
+}
+
+.log-date {
+  padding: 0 16px 12px;
+  font-size: 10px;
+  color: var(--c-ink-3);
+  text-align: right;
 }
 
 .row {

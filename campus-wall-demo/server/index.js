@@ -205,12 +205,12 @@ function scoreItem(item, slots) {
   return { score: Math.min(score, 98), reasons }
 }
 
-async function handleLost(message) {
+async function handleLost(message, lang = 'zh-CN') {
   const slotsText = await callDeepSeek([
     {
       role: 'system',
       content:
-        '你是校园失物招领调度 Agent。请从用户输入中抽取失物信息，只返回 JSON，不要输出其他内容。字段：place(地点，如信息工程学院实训楼/图书馆/红石榴餐饮广场/体艺馆), item(物品，如校园卡/耳机/钥匙), feature(特征，如颜色/尾号/品牌，没有则空字符串), time(时间，如今天下午/昨天，没有则空字符串)。如果用户输入与失物无关，返回 {"intent":"other"}。'
+        '你是校园失物招领调度 Agent。请从用户输入中抽取失物信息，只返回 JSON，不要输出其他内容。字段：place(地点，如信息工程学院实训楼/图书馆/红石榴餐饮广场/体艺馆), item(物品，如校园卡/耳机/钥匙), feature(特征，如颜色/尾号/品牌，没有则空字符串), time(时间，如今天下午/昨天，没有则空字符串)。如果用户输入与失物无关，返回 {"intent":"other"}。' + langInstruction(lang)
     },
     { role: 'user', content: message }
   ])
@@ -233,7 +233,7 @@ async function handleLost(message) {
     {
       role: 'system',
       content:
-        '你是校园失物招领行动 Agent。根据用户描述和检索到的候选招领信息，生成一段简短、温暖、 actionable 的回复。不要编造候选中不存在的物品。如果没有候选，建议用户发布寻物启事。'
+        '你是校园失物招领行动 Agent。根据用户描述和检索到的候选招领信息，生成一段简短、温暖、 actionable 的回复。不要编造候选中不存在的物品。如果没有候选，建议用户发布寻物启事。' + langInstruction(lang)
     },
     {
       role: 'user',
@@ -268,7 +268,35 @@ async function handleLost(message) {
   }
 }
 
-async function handleGeneral(message, caller = callDeepSeek) {
+const LANG_NAMES = {
+  'zh-CN': '简体中文',
+  'zh-TW': '繁體中文',
+  en: 'English',
+  ja: '日本語',
+  ko: '한국어',
+  de: 'Deutsch',
+  fr: 'Français',
+  es: 'Español',
+  ru: 'Русский',
+  ar: 'العربية',
+  kk: 'Қазақ тілі',
+  th: 'ภาษาไทย',
+  vi: 'Tiếng Việt',
+  id: 'Bahasa Indonesia',
+  bo: 'བོད་ཡིག',
+  ug: 'ئۇيغۇرچە',
+  mn: 'Монгол хэл',
+  za: 'Vahcuengh',
+  ii: 'ꆈꌠꉙ'
+}
+
+function langInstruction(lang) {
+  const name = LANG_NAMES[lang]
+  if (!name || lang === 'zh-CN') return ''
+  return `\n\n语言要求：请始终使用${name}回答或生成内容，不要混用其他语言，人名、地名等专有名词可保留原文；品牌名「火洲校园墙」请保留原样不要意译。`
+}
+
+async function handleGeneral(message, caller = callDeepSeek, lang = 'zh-CN') {
   const reply = await caller([
     {
       role: 'system',
@@ -279,7 +307,7 @@ content:
 - 本平台是学生自发的校园信息交流社区，与任何学校官方无关，也未获得校方授权。
 - 平台不掌握学校的地址、电话、学院设置、招生政策等官方信息，不要编造具体地址、电话号码、学院名称或政策条款。
 
-如果涉及具体校内政策或官方信息，请说明“建议以学校官网和校方通知为准”，不要编造。`
+如果涉及具体校内政策或官方信息，请说明“建议以学校官网和校方通知为准”，不要编造。` + langInstruction(lang)
     },
     { role: 'user', content: message }
   ])
@@ -420,7 +448,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url === '/api/ai/vision' && req.method === 'POST') {
     try {
-      const { image, mode, question } = await readBody(req)
+      const { image, mode, question, lang } = await readBody(req)
       if (!image) {
         json(res, { error: '请提供图片' }, 400)
         return
@@ -435,7 +463,7 @@ const server = http.createServer(async (req, res) => {
       } else {
         prompt = '识别图片中的主要物品或场景：说明它是什么、可能的用途和特征。如果是校园常见物品（失物、证件、书籍、文具等）请具体点明。语气亲切简洁，150 字以内。'
       }
-      const reply = await describeImage(image, prompt)
+      const reply = await describeImage(image, prompt + langInstruction(lang))
       json(res, { reply })
     } catch (error) {
       console.error(error)
@@ -446,13 +474,13 @@ const server = http.createServer(async (req, res) => {
 
   if (req.url === '/api/agent' && req.method === 'POST') {
     try {
-      const { message, scenario, image, conversationId } = await readBody(req)
+      const { message, scenario, image, conversationId, lang } = await readBody(req)
       if ((!message || !String(message).trim()) && !image) {
         json(res, { error: '请输入内容' }, 400)
         return
       }
       if (image) {
-        const reply = await describeImage(image, message && String(message).trim() ? String(message).trim() : null)
+        const reply = await describeImage(image, (message && String(message).trim() ? String(message).trim() : '请描述这张图片的内容。') + langInstruction(lang))
         const data = { reply, steps: [{ agent: '视觉 Agent', text: '已识别并理解图片内容' }], result: null }
         const user = getUserByToken(tokenFromRequest(req))
         if (user) {
@@ -465,11 +493,11 @@ const server = http.createServer(async (req, res) => {
       const user = getUserByToken(tokenFromRequest(req))
       let data
       if (isLost) {
-        data = await handleLost(message.trim())
+        data = await handleLost(message.trim(), lang)
       } else if (user && user.agentProvider) {
-        data = await handleGeneral(message.trim(), (msgs) => callProvider(user.agentProvider, msgs))
+        data = await handleGeneral(message.trim(), (msgs) => callProvider(user.agentProvider, msgs), lang)
       } else {
-        data = await handleGeneral(message.trim())
+        data = await handleGeneral(message.trim(), callDeepSeek, lang)
       }
       if (user) {
         saveAgentTurn(user, conversationId, message.trim(), data.reply)

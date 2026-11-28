@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { currentUser, logoutSession, pushToast } from '../store'
+import { currentUser, pushToast } from '../store'
 import { api } from '../api'
 
 const router = useRouter()
@@ -21,11 +21,6 @@ onMounted(async () => {
   }
 })
 
-async function logout() {
-  await logoutSession()
-  pushToast('已退出登录')
-  router.replace('/m/login')
-}
 
 function openMap() {
   const keyword = encodeURIComponent('吐鲁番')
@@ -108,7 +103,7 @@ function openMap() {
       </button>
     </section>
 
-    <button class="logout" @click="logout">退出登录</button>
+
     <p class="version">火洲校园墙 v1.0</p>
 
   </div>

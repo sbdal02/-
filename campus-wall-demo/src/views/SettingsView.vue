@@ -1,48 +1,61 @@
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { logoutSession, pushToast } from '../store'
 
 const router = useRouter()
+const { t } = useI18n()
 
-const groups = [
+const groups = computed(() => [
   {
-    title: '账号',
+    title: t('settings.account'),
     items: [
-      { name: '账号安全', path: '/m/settings/account' },
-      { name: '隐私安全', path: '/m/privacy' }
+      { name: t('settings.accountSecurity'), path: '/m/settings/account' },
+      { name: t('settings.privacy'), path: '/m/privacy' }
     ]
   },
   {
-    title: '服务',
+    title: t('settings.service'),
     items: [
-      { name: '深色模式', path: '/m/theme' },
-      { name: '存储', path: '/m/settings/storage' },
-      { name: '用户协议', path: '/m/rules' },
-      { name: '关于火洲校园墙', path: '/m/about' },
-      { name: '意见反馈', path: '/m/feedback' }
+      { name: t('settings.display'), path: '/m/settings/display' },
+      { name: t('settings.storage'), path: '/m/settings/storage' },
+      { name: t('settings.rules'), path: '/m/rules' },
+      { name: t('settings.about'), path: '/m/about' },
+      { name: t('settings.feedback'), path: '/m/feedback' }
     ]
   }
-]
+])
+
+async function logout() {
+  if (!window.confirm(t('settings.logoutConfirm'))) return
+  await logoutSession()
+  pushToast(t('settings.loggedOut'))
+  router.replace('/m/login')
+}
 </script>
 
 <template>
   <div class="settings">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="back" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
-      <span class="nav-title">设置</span>
+      <span class="nav-title">{{ t('settings.title') }}</span>
       <span class="nav-spacer"></span>
     </header>
 
     <template v-for="group in groups" :key="group.title">
       <p class="sec-title">{{ group.title }}</p>
       <section class="group">
-        <button v-for="item in group.items" :key="item.name" class="row" @click="router.push(item.path)">
+        <button v-for="item in group.items" :key="item.path" class="row" @click="router.push(item.path)">
           <span class="label">{{ item.name }}</span>
           <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
         </button>
       </section>
     </template>
+
+    <button class="logout" @click="logout">{{ t('settings.logout') }}</button>
   </div>
 </template>
 
@@ -55,7 +68,7 @@ const groups = [
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 16px 12px;
+  padding: 4px 14px 12px;
 }
 
 .nav-icon {
@@ -89,25 +102,31 @@ const groups = [
 }
 
 .sec-title {
-  font-size: 13px;
+  margin: 16px 18px 8px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--c-ink-3);
-  margin: 12px 16px 8px;
+  letter-spacing: 0.04em;
 }
 
 .group {
+  margin: 0 14px;
+  border-radius: 18px;
   background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  box-shadow: 0 8px 24px rgba(9, 42, 40, 0.05);
+  overflow: hidden;
 }
 
 .row {
-  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--c-line);
-  transition: background 0.16s ease;
+  text-align: left;
 }
 
 .row:last-child {
@@ -119,21 +138,36 @@ const groups = [
 }
 
 .label {
-  flex: 1;
-  min-width: 0;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--c-ink);
+  font-weight: 600;
 }
 
 .chev {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
   fill: none;
   stroke: var(--c-ink-3);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.5;
+}
+
+.logout {
+  display: block;
+  width: calc(100% - 28px);
+  height: 48px;
+  margin: 24px 14px 0;
+  border-radius: 16px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  color: #e11d48;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.logout:active {
+  background: rgba(225, 29, 72, 0.08);
 }
 </style>

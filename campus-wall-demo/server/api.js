@@ -253,6 +253,32 @@ function collectCommentIds(db, rootId) {
   return ids
 }
 
+function aiLangInstruction(lang) {
+  const names = {
+    'zh-TW': '繁體中文',
+    en: 'English',
+    ja: '日本語',
+    ko: '한국어',
+    de: 'Deutsch',
+    fr: 'Français',
+    es: 'Español',
+    ru: 'Русский',
+    ar: 'العربية',
+    kk: 'Қазақ тілі',
+    th: 'ภาษาไทย',
+    vi: 'Tiếng Việt',
+    id: 'Bahasa Indonesia',
+    bo: 'བོད་ཡིག',
+    ug: 'ئۇيغۇرچە',
+    mn: 'Монгол хэл',
+    za: 'Vahcuengh',
+    ii: 'ꆈꌠꉙ'
+  }
+  const name = names[lang]
+  if (!name) return ''
+  return `请始终使用${name}输出，不要混用其他语言，专有名词可保留原文，品牌名「火洲校园墙」请保留原样。`
+}
+
 function chatPreview(last) {
   if (!last) return ''
   if (last.body) return last.body
@@ -571,7 +597,7 @@ export async function handleApi(req, res) {
         prompt = `请为校园墙「${channel || '校园生活'}」频道创作一条 40-100 字的动态文案，内容贴近吐鲁番本地大学生的日常（学习、食堂、宿舍、社团活动等）。口语化、自然。只输出文案本身。`
       }
       const content = await callDeepSeek([
-        { role: 'system', content: '你是校园墙文案助手。用简体中文输出简洁自然的文案，不要解释，不要加引号。' },
+        { role: 'system', content: '你是校园墙文案助手。用简体中文输出简洁自然的文案，不要解释，不要加引号。' + aiLangInstruction(body.lang) },
         { role: 'user', content: prompt }
       ])
       json(res, { content })

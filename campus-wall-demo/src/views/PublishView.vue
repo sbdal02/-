@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { channels, publishPostAsync, pushToast } from '../store'
 import { api } from '../api'
 import { compressImage } from '../image'
+import { i18n } from '../i18n'
 import MentionPicker from '../components/MentionPicker.vue'
 import EmojiPicker from '../components/EmojiPicker.vue'
 
@@ -171,7 +172,8 @@ async function runCompose() {
       mode: composeMode.value,
       channel: channels.find((c) => c.key === channel.value)?.name || channel.value,
       topic: composeTopic.value,
-      draft: body.value
+      draft: body.value,
+      lang: i18n.global.locale.value
     })
     body.value = res.content
     showCompose.value = false
