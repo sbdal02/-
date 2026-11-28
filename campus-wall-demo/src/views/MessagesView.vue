@@ -118,10 +118,10 @@ function onAgent() {
         :class="{ unread: chat.unread }"
         @click="openChat(chat)"
       >
-        <Avatar :src="chat.avatar" :name="chat.nickname" :size="40" />
+        <Avatar :src="chat.avatar" :name="chat.remark || chat.nickname" :size="40" />
         <div class="c-main">
           <div class="c-top">
-            <strong>{{ chat.nickname }}</strong>
+            <strong>{{ chat.remark || chat.nickname }}</strong>
             <span>{{ chat.lastTime ? timeText(chat.lastTime) : '' }}</span>
           </div>
           <p>{{ chat.lastMessage || chatStatusText(chat) || '打个招呼吧' }}</p>

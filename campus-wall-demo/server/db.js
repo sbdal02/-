@@ -41,6 +41,8 @@ function buildSeed() {
     agentMessages: [],
     friendships: [],
     friendMessages: [],
+    blocks: [],
+    reports: [],
     feedback: [],
     agentConversations: [],
     systemMessages: [],
@@ -76,6 +78,8 @@ export function loadDb() {
     cache.favorites = cache.favorites || []
     cache.friendships = cache.friendships || []
     cache.friendMessages = cache.friendMessages || []
+    cache.blocks = cache.blocks || []
+    cache.reports = cache.reports || []
     cache.feedback = cache.feedback || []
     cache.agentConversations = cache.agentConversations || []
     cache.systemMessages = cache.systemMessages || []

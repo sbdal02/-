@@ -25,6 +25,7 @@ import FavoritesView from './views/FavoritesView.vue'
 import PrivacyView from './views/PrivacyView.vue'
 import FriendsView from './views/FriendsView.vue'
 import FriendChatView from './views/FriendChatView.vue'
+import FriendProfileView from './views/FriendProfileView.vue'
 import AgentView from './views/AgentView.vue'
 import MarketView from './views/MarketView.vue'
 
@@ -63,6 +64,7 @@ const routes = [
   { path: '/m/privacy', component: PrivacyView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/friends', component: FriendsView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/friends/:id', component: FriendChatView, meta: { layout: 'mobile', tab: false } },
+  { path: '/m/friends/:id/profile', component: FriendProfileView, meta: { layout: 'mobile', tab: false } },
   {
     path: '/admin',
     component: AdminLayout,

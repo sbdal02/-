@@ -159,7 +159,7 @@ async function sendToFriend(friend) {
   if (!shareUrl.value || sendingTo.value) return
   sendingTo.value = friend.id
   try {
-    await api.sendFriendMessage(friend.id, '分享了一张图片', [shareUrl.value])
+    await api.sendFriendMessage(friend.id, { body: '分享了一张图片', images: [shareUrl.value] })
     pushToast(`已发送给 ${friend.nickname}`)
     showFriendPicker.value = false
     shareUrl.value = ''

@@ -36,6 +36,7 @@ export const api = {
   likePost: (id) => request(`/api/posts/${id}/like`, { method: 'POST' }),
   toggleFavorite: (id) => request(`/api/posts/${id}/favorite`, { method: 'POST' }),
   favorites: () => request('/api/favorites'),
+  likedPosts: () => request('/api/me/liked'),
   comments: (id) => request(`/api/posts/${id}/comments`),
   addComment: (id, body, anonymous, parentId, replyToName, images, mentions) =>
     request(`/api/posts/${id}/comments`, {
@@ -63,7 +64,18 @@ export const api = {
   addFriend: (payload) => request('/api/friends', { method: 'POST', body: payload }),
   acceptFriend: (id) => request(`/api/friends/${id}/accept`, { method: 'POST' }),
   friendMessages: (id) => request(`/api/friends/${id}/messages`),
-  sendFriendMessage: (id, body, images) => request(`/api/friends/${id}/messages`, { method: 'POST', body: { body, images } }),
+  sendFriendMessage: (id, payload) =>
+    request(`/api/friends/${id}/messages`, {
+      method: 'POST',
+      body: typeof payload === 'string' ? { body: payload } : payload
+    }),
+  setRemark: (id, remark) => request(`/api/friends/${id}/remark`, { method: 'PUT', body: { remark } }),
+  blockUser: (id) => request(`/api/friends/${id}/block`, { method: 'POST' }),
+  unblockUser: (id) => request(`/api/friends/${id}/block`, { method: 'DELETE' }),
+  deleteFriend: (id) => request(`/api/friends/${id}`, { method: 'DELETE' }),
+  userProfile: (id) => request(`/api/users/${id}/profile`),
+  reportUser: (id, reason) => request(`/api/users/${id}/report`, { method: 'POST', body: { reason } }),
+  uploadFile: (payload) => request('/api/upload-file', { method: 'POST', body: payload }),
   readMessage: (id) => request(`/api/messages/${id}/read`, { method: 'POST' }),
 
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: payload }),

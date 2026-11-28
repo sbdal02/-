@@ -253,6 +253,15 @@ function collectCommentIds(db, rootId) {
   return ids
 }
 
+function chatPreview(last) {
+  if (!last) return ''
+  if (last.body) return last.body
+  if (last.images && last.images.length) return '[图片]'
+  if (last.file) return `[文件] ${last.file.name || ''}`
+  if (last.sharedPostId) return '[帖子]'
+  return ''
+}
+
 function decoratePost(post, db, viewerId) {
   const author = db.users.find((u) => u.id === post.userId)
   const anonymous = Boolean(post.anonymous)
@@ -767,6 +776,17 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (path === '/api/me/liked' && method === 'GET') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const posts = db.posts
+        .filter((p) => (p.likes || []).includes(user.id) && (p.visibility || 'public') === 'public')
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 50)
+      json(res, { posts: posts.map((p) => decoratePost(p, db, user.id)) })
+      return true
+    }
+
     if (parts[1] === 'posts' && parts[2] && parts[3] === 'comments' && method === 'GET') {
       const user = requireUser(req)
       const db = loadDb()
@@ -1166,20 +1186,20 @@ export async function handleApi(req, res) {
       const meta = new Map()
       db.friendships
         .filter((f) => f.userId === user.id && (f.status || 'accepted') === 'accepted')
-        .forEach((f) => meta.set(f.friendId, { isFriend: true, pendingDirection: null, relationAt: f.createdAt }))
+        .forEach((f) => meta.set(f.friendId, { isFriend: true, pendingDirection: null, relationAt: f.createdAt, remark: f.remark || '' }))
       db.friendships
         .filter((f) => (f.status || 'accepted') === 'pending' && (f.userId === user.id || f.friendId === user.id))
         .forEach((f) => {
           const other = f.userId === user.id ? f.friendId : f.userId
           if (!meta.has(other)) {
-            meta.set(other, { isFriend: false, pendingDirection: f.userId === user.id ? 'out' : 'in', relationAt: f.createdAt })
+            meta.set(other, { isFriend: false, pendingDirection: f.userId === user.id ? 'out' : 'in', relationAt: f.createdAt, remark: f.remark || '' })
           }
         })
       db.friendMessages
         .filter((m) => m.fromId === user.id || m.toId === user.id)
         .forEach((m) => {
           const other = m.fromId === user.id ? m.toId : m.fromId
-          if (!meta.has(other)) meta.set(other, { isFriend: false, pendingDirection: null, relationAt: m.createdAt })
+          if (!meta.has(other)) meta.set(other, { isFriend: false, pendingDirection: null, relationAt: m.createdAt, remark: '' })
         })
       const chats = [...meta.entries()]
         .map(([otherId, info]) => {
@@ -1196,7 +1216,10 @@ export async function handleApi(req, res) {
             major: person.major,
             isFriend: info.isFriend,
             pendingDirection: info.pendingDirection,
-            lastMessage: last ? (last.body || (last.images && last.images.length ? '[图片]' : '')) : '',
+            remark: info.remark || '',
+            blocked: (db.blocks || []).some((b) => b.userId === user.id && b.targetId === otherId),
+            blockedBy: (db.blocks || []).some((b) => b.userId === otherId && b.targetId === user.id),
+            lastMessage: chatPreview(last),
             lastTime: last ? last.createdAt : info.relationAt || null,
             unread: msgs.filter((m) => m.toId === user.id && !m.read).length
           }
@@ -1268,6 +1291,55 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (parts[1] === 'friends' && parts[2] && parts[3] === 'remark' && method === 'PUT') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const friendId = Number(parts[2])
+      const friendship = db.friendships.find((f) => f.userId === user.id && f.friendId === friendId && (f.status || 'accepted') === 'accepted')
+      if (!friendship) throw Object.assign(new Error('还不是好友'), { status: 403 })
+      friendship.remark = String(body.remark || '').trim().slice(0, 20)
+      saveDb()
+      json(res, { remark: friendship.remark })
+      return true
+    }
+
+    if (parts[1] === 'friends' && parts[2] && parts[3] === 'block' && (method === 'POST' || method === 'DELETE')) {
+      const user = requireUser(req)
+      const db = loadDb()
+      const targetId = Number(parts[2])
+      db.blocks = db.blocks || []
+      if (method === 'POST') {
+        if (!db.blocks.some((b) => b.userId === user.id && b.targetId === targetId)) {
+          db.blocks.push({ userId: user.id, targetId, createdAt: Date.now() })
+        }
+        saveDb()
+        json(res, { blocked: true })
+      } else {
+        db.blocks = db.blocks.filter((b) => !(b.userId === user.id && b.targetId === targetId))
+        saveDb()
+        json(res, { blocked: false })
+      }
+      return true
+    }
+
+    if (parts[1] === 'friends' && parts[2] && parts.length === 3 && method === 'DELETE') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const friendId = Number(parts[2])
+      db.friendships = db.friendships.filter(
+        (f) => !((f.userId === user.id && f.friendId === friendId) || (f.userId === friendId && f.friendId === user.id))
+      )
+      db.friendMessages = db.friendMessages.filter(
+        (m) => !((m.fromId === user.id && m.toId === friendId) || (m.fromId === friendId && m.toId === user.id))
+      )
+      db.blocks = (db.blocks || []).filter(
+        (b) => !((b.userId === user.id && b.targetId === friendId) || (b.userId === friendId && b.targetId === user.id))
+      )
+      saveDb()
+      json(res, { ok: true })
+      return true
+    }
+
     if (parts[1] === 'friends' && parts[2] && parts[3] === 'messages' && method === 'GET') {
       const user = requireUser(req)
       const db = loadDb()
@@ -1284,8 +1356,21 @@ export async function handleApi(req, res) {
       list.forEach((m) => { if (m.toId === user.id) m.read = true })
       saveDb()
       const sentByMe = db.friendMessages.filter((m) => m.fromId === user.id && m.toId === friendId).length
+      const friendship = db.friendships.find((f) => f.userId === user.id && f.friendId === friendId)
+      const messages = list.map((m) => {
+        const post = m.sharedPostId ? db.posts.find((p) => p.id === m.sharedPostId) : null
+        return {
+          ...m,
+          sharedPost: post
+            ? { id: post.id, body: String(post.body || '').slice(0, 120), images: (post.images || []).slice(0, 1) }
+            : null
+        }
+      })
       json(res, {
-        messages: list,
+        messages,
+        remark: friendship ? friendship.remark || '' : '',
+        blocked: (db.blocks || []).some((b) => b.userId === user.id && b.targetId === friendId),
+        blockedBy: (db.blocks || []).some((b) => b.userId === friendId && b.targetId === user.id),
         relation: {
           isFriend,
           pendingDirection: pending ? (pending.userId === user.id ? 'out' : 'in') : null,
@@ -1299,6 +1384,10 @@ export async function handleApi(req, res) {
       const user = requireUser(req)
       const db = loadDb()
       const friendId = Number(parts[2])
+      db.blocks = db.blocks || []
+      if (db.blocks.some((b) => (b.userId === user.id && b.targetId === friendId) || (b.userId === friendId && b.targetId === user.id))) {
+        throw Object.assign(new Error('你们之间存在拉黑关系，无法发送消息'), { status: 403 })
+      }
       const isFriend = db.friendships.some((f) => f.userId === user.id && f.friendId === friendId && (f.status || 'accepted') === 'accepted')
       const pending = db.friendships.find((f) => (f.userId === user.id || f.friendId === user.id) && f.userId + f.friendId === user.id + friendId && (f.status || 'accepted') === 'pending')
       const hasHistory = db.friendMessages.some((m) => (m.fromId === user.id && m.toId === friendId) || (m.fromId === friendId && m.toId === user.id))
@@ -1308,7 +1397,25 @@ export async function handleApi(req, res) {
       const msgImages = Array.isArray(body.images)
         ? body.images.filter((u) => typeof u === 'string' && u.startsWith('/uploads/')).slice(0, 3)
         : []
-      if ((!body.body || !String(body.body).trim()) && !msgImages.length) throw new Error("消息不能为空")
+      const fileUrl = body.file && typeof body.file.url === 'string' && body.file.url.startsWith('/uploads/') ? body.file.url : ''
+      const file = fileUrl
+        ? { url: fileUrl, name: String(body.file.name || '').slice(0, 80), size: Math.max(0, Number(body.file.size) || 0) }
+        : null
+      let sharedPostRecord = null
+      const sharedPostId = Number(body.sharedPostId) || 0
+      if (sharedPostId) {
+        sharedPostRecord = db.posts.find((p) => p.id === sharedPostId && (p.visibility || 'public') === 'public') || null
+        if (!sharedPostRecord) throw new Error('要分享的帖子不存在或不可见')
+      }
+      const text = String(body.body || '').slice(0, 500)
+      let type = String(body.type || '')
+      if (!['text', 'image', 'file', 'post'].includes(type)) {
+        type = msgImages.length ? 'image' : file ? 'file' : sharedPostRecord ? 'post' : 'text'
+      }
+      if (type === 'text' && !text.trim()) throw new Error('消息不能为空')
+      if (type === 'image' && !msgImages.length) throw new Error('请选择图片')
+      if (type === 'file' && !file) throw new Error('请选择文件')
+      if (type === 'post' && !sharedPostRecord) throw new Error('请选择要分享的内容')
       const sentByMe = db.friendMessages.filter((m) => m.fromId === user.id && m.toId === friendId).length
       if (!isFriend && sentByMe >= 2) {
         throw Object.assign(new Error("未成为好友前最多发送 2 条消息，请先添加好友"), { status: 403 })
@@ -1317,8 +1424,18 @@ export async function handleApi(req, res) {
         id: nextId('friendMsg'),
         fromId: user.id,
         toId: friendId,
-        body: String(body.body || '').slice(0, 500),
-        images: msgImages,
+        type,
+        body: text,
+        images: type === 'image' ? msgImages : [],
+        file: type === 'file' ? file : null,
+        sharedPostId: type === 'post' ? sharedPostRecord.id : null,
+        sharedPost: type === 'post'
+          ? {
+              id: sharedPostRecord.id,
+              body: String(sharedPostRecord.body || '').slice(0, 120),
+              images: (sharedPostRecord.images || []).slice(0, 1)
+            }
+          : null,
         read: false,
         createdAt: Date.now()
       }
@@ -1328,7 +1445,51 @@ export async function handleApi(req, res) {
       return true
     }
 
-    if (parts[1] === 'users' && parts[2] && method === 'GET') {
+    if (parts[1] === 'users' && parts[2] && parts[3] === 'profile' && method === 'GET') {
+      const viewer = requireUser(req)
+      const db = loadDb()
+      const target = db.users.find((u) => String(u.id) === parts[2])
+      if (!target) throw Object.assign(new Error('用户不存在'), { status: 404 })
+      const friendship = db.friendships.find(
+        (f) => (f.userId === viewer.id && f.friendId === target.id) || (f.userId === target.id && f.friendId === viewer.id)
+      )
+      const posts = db.posts
+        .filter((p) => p.userId === target.id && (p.visibility || 'public') === 'public')
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 30)
+      const safe = publicUser(target)
+      delete safe.email
+      delete safe.studentNo
+      json(res, {
+        user: safe,
+        posts: posts.map((p) => decoratePost(p, db, viewer.id)),
+        remark: friendship && friendship.userId === viewer.id ? friendship.remark || '' : '',
+        isFriend: Boolean(friendship && (friendship.status || 'accepted') === 'accepted'),
+        pendingDirection: friendship && (friendship.status || 'accepted') === 'pending'
+          ? (friendship.userId === viewer.id ? 'out' : 'in')
+          : null,
+        blocked: (db.blocks || []).some((b) => b.userId === viewer.id && b.targetId === target.id),
+        blockedBy: (db.blocks || []).some((b) => b.userId === target.id && b.targetId === viewer.id)
+      })
+      return true
+    }
+
+    if (parts[1] === 'users' && parts[2] && parts[3] === 'report' && method === 'POST') {
+      const user = requireUser(req)
+      const db = loadDb()
+      const target = db.users.find((u) => String(u.id) === parts[2])
+      if (!target) throw Object.assign(new Error('用户不存在'), { status: 404 })
+      if (target.id === user.id) throw new Error('不能举报自己')
+      const reason = String(body.reason || '').trim().slice(0, 200)
+      if (!reason) throw new Error('请填写举报原因')
+      db.reports = db.reports || []
+      db.reports.push({ id: nextId('report'), userId: user.id, targetId: target.id, reason, createdAt: Date.now() })
+      saveDb()
+      json(res, { ok: true })
+      return true
+    }
+
+    if (parts[1] === 'users' && parts[2] && parts.length === 3 && method === 'GET') {
       const db = loadDb()
       const user = db.users.find((u) => String(u.id) === parts[2])
       if (!user) throw Object.assign(new Error('用户不存在'), { status: 404 })
@@ -1348,6 +1509,24 @@ export async function handleApi(req, res) {
       const name = `${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
       writeFileSync(join(uploadsDir, name), buffer)
       json(res, { url: `/uploads/${name}` })
+      return true
+    }
+
+    if (path === '/api/upload-file' && method === 'POST') {
+      const user = requireUser(req)
+      const fileName = String(body.name || '').trim()
+      const data = String(body.data || '')
+      const ext = (fileName.split('.').pop() || '').toLowerCase()
+      const allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'zip', 'rar']
+      if (!allowed.includes(ext)) throw new Error('不支持的文件类型')
+      const match = data.match(/^data:[^;]+;base64,(.+)$/)
+      if (!match) throw new Error('文件内容无效')
+      const buffer = Buffer.from(match[1], 'base64')
+      if (buffer.length > 20 * 1024 * 1024) throw new Error('文件不能超过 20MB')
+      if (!existsSync(uploadsDir)) mkdirSync(uploadsDir, { recursive: true })
+      const safeName = `${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+      writeFileSync(join(uploadsDir, safeName), buffer)
+      json(res, { url: `/uploads/${safeName}`, name: fileName.slice(0, 80), size: buffer.length })
       return true
     }
 
