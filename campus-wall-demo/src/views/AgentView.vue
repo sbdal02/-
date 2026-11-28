@@ -5,6 +5,7 @@ import { pushToast, currentUser } from '../store'
 import { api, getToken } from '../api'
 import { compressImage } from '../image'
 import { i18n } from '../i18n'
+import { wallStyle } from '../wallpaper'
 import { PROVIDER_PRESETS } from '../agentProviders'
 
 const router = useRouter()
@@ -29,6 +30,11 @@ async function resetProvider() {
   } catch (error) {
     pushToast(error.message || '操作失败', 'error')
   }
+}
+
+function openAgentSettings() {
+  drawerOpen.value = false
+  router.push('/m/agent/settings')
 }
 
 function openProviderSheet() {
@@ -485,7 +491,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="agent">
+  <div class="agent" :style="wallStyle('agent')">
     <header class="top">
       <button class="nav-icon" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
@@ -630,9 +636,9 @@ onMounted(async () => {
               </div>
             </div>
           </template>
-          <button class="d-gear" @click="openProviderSheet">
+          <button class="d-gear" @click="openAgentSettings">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.5 1z" /></svg>
-            <span>模型与 API</span>
+            <span>设置</span>
           </button>
         </aside>
       </div>

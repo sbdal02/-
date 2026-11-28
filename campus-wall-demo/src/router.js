@@ -20,6 +20,7 @@ import DisplayView from './views/DisplayView.vue'
 import LanguageView from './views/LanguageView.vue'
 import ThemeView from './views/ThemeView.vue'
 import ModelConfigView from './views/ModelConfigView.vue'
+import AgentSettingsView from './views/AgentSettingsView.vue'
 import SearchView from './views/SearchView.vue'
 import OfficialMessagesView from './views/OfficialMessagesView.vue'
 import InteractionsView from './views/InteractionsView.vue'
@@ -62,6 +63,7 @@ const routes = [
   { path: '/m/settings/language', component: LanguageView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/theme', component: ThemeView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/agent/models/:key', component: ModelConfigView, meta: { layout: 'mobile', tab: false } },
+  { path: '/m/agent/settings', component: AgentSettingsView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/search', component: SearchView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/notices', component: OfficialMessagesView, meta: { layout: 'mobile', tab: false } },
   { path: '/m/interactions', component: InteractionsView, meta: { layout: 'mobile', tab: false } },
