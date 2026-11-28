@@ -48,7 +48,7 @@ const active = ref('')
 const started = ref(false)
 const listRef = ref(null)
 const fileInput = ref(null)
-const voiceOn = ref(false)
+const speakingId = ref(0)
 const providerListRef = ref(null)
 const suggestRef = ref(null)
 
@@ -453,23 +453,23 @@ function toggleRecording() {
   }
 }
 
-async function switchVoice() {
-  voiceOn.value = !voiceOn.value
-  localStorage.setItem('agent_voice_on', voiceOn.value ? '1' : '0')
-  if (!voiceOn.value) return
+async function speak(message) {
+  if (!message.text || speakingId.value) return
+  speakingId.value = message.id
   try {
-    const last = [...messages.value].reverse().find((m) => m.role === 'agent' && m.type === 'text')
-    if (!last) return
-    const { url } = await api.voiceTts(last.text.slice(0, 400))
+    const { url } = await api.voiceTts(message.text.slice(0, 400))
     const audio = new Audio(url)
-    audio.play()
+    audio.onended = () => { speakingId.value = 0 }
+    audio.onerror = () => { speakingId.value = 0 }
+    await audio.play()
   } catch {
+    speakingId.value = 0
     pushToast('语音播报暂时不可用', 'error')
   }
 }
 
 onMounted(async () => {
-  voiceOn.value = localStorage.getItem('agent_voice_on') === '1'
+
   enableDragScroll(providerListRef.value)
   enableDragScroll(suggestRef.value, true)
   await loadConversations()
@@ -561,7 +561,9 @@ onMounted(async () => {
               </div>
             </template>
             <div v-else class="bubble markdown" v-html="renderMarkdown(message.text)"></div>
-            <button v-if="message.type === 'text' && voiceOn" class="voice-play" @click="switchVoice">朗读</button>
+            <button v-if="message.type === 'text'" class="voice-play" :disabled="speakingId === message.id" @click="speak(message)">
+              {{ speakingId === message.id ? '播放中…' : '朗读' }}
+            </button>
           </div>
         </div>
       </template>
@@ -979,6 +981,10 @@ onMounted(async () => {
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--c-primary-soft);
+}
+
+.voice-play:disabled {
+  opacity: 0.6;
 }
 
 .suggest {
