@@ -15,14 +15,16 @@ const menuOpen = ref(false)
 const qrMode = ref('')
 
 const interactionUnread = ref(0)
+const noticeUnread = ref(0)
 
 async function loadMessages() {
   loading.value = true
   try {
-    const [chatRes, marketRes, interRes] = await Promise.all([api.chats(), api.messages(), api.interactions()])
+    const [chatRes, marketRes, interRes, sysRes] = await Promise.all([api.chats(), api.messages(), api.interactions(), api.systemMessages()])
     chats.value = chatRes.chats || []
     markets.value = marketRes.messages || []
     interactionUnread.value = interRes.unread || 0
+    noticeUnread.value = sysRes.unread || 0
   } catch {
     /* 未登录或网络异常 */
   } finally {
@@ -95,6 +97,18 @@ function onAgent() {
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
       </button>
     </header>
+
+    <button class="notice-entry" @click="router.push('/m/notices')">
+      <span class="ne-avatar">
+        <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 21a2 2 0 0 1-3.4 0" /></svg>
+      </span>
+      <span class="ne-main">
+        <strong>消息中心 <em class="official">官方</em></strong>
+        <p>{{ noticeUnread ? `${noticeUnread} 条官方通知` : '账号安全、平台公告与系统通知' }}</p>
+      </span>
+      <span v-if="noticeUnread" class="ne-badge">{{ noticeUnread > 99 ? '99+' : noticeUnread }}</span>
+      <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
 
     <button class="interaction-entry" @click="router.push('/m/interactions')">
       <span class="ie-icon">💬</span>
@@ -222,6 +236,99 @@ function onAgent() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.notice-entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+  border-radius: 15px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  text-align: left;
+}
+
+.ne-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--c-primary), #38bdf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 5px 14px rgba(14, 165, 164, 0.24);
+}
+
+.ne-avatar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ne-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ne-main strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.official {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--c-primary-deep);
+  background: var(--c-primary-soft);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.ne-main p {
+  font-size: 10.5px;
+  color: var(--c-ink-3);
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ne-badge {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fa5151;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notice-entry .chev {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: var(--c-ink-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
 }
 
 .interaction-entry {

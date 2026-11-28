@@ -35,9 +35,6 @@ function openPost(post) {
   router.push(`/m/post/${post.id}`)
 }
 
-function goNotices() {
-  router.push('/m/notices')
-}
 
 onMounted(() => {
   loadPosts().catch(() => {})
@@ -65,10 +62,7 @@ function openSearch() {
         <button class="icon-btn" aria-label="搜索" @click="openSearch">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" /></svg>
         </button>
-        <button class="icon-btn" aria-label="消息中心" @click="goNotices">
-          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 21a2 2 0 0 1-3.4 0" /></svg>
-          <i v-if="state.unread" class="dot"></i>
-        </button>
+
       </div>
     </header>
 
