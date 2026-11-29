@@ -20,7 +20,12 @@ const PARENT_MAP = {
   '/m/agent/settings': '/m/agent',
   '/m/notices': '/m/messages',
   '/m/interactions': '/m/messages',
-  '/m/friends': '/m/messages'
+  '/m/friends': '/m/messages',
+  '/admin/dashboard': '/m/profile',
+  '/admin/content': '/admin/dashboard',
+  '/admin/users': '/admin/dashboard',
+  '/admin/feedback': '/admin/dashboard',
+  '/admin/logs': '/admin/dashboard'
 }
 
 const DYNAMIC_PARENTS = [
@@ -48,6 +53,10 @@ function statePath(url) {
 export function smartBack(router) {
   const route = router.currentRoute.value
   if (route.meta && route.meta.tab) return
+  if (route.path.startsWith('/admin')) {
+    router.replace(route.path === '/admin/dashboard' ? '/m/profile' : '/admin/dashboard')
+    return
+  }
   const previous = statePath(window.history.state && window.history.state.back)
   if (previous && previous !== route.fullPath && previous.startsWith('/m/')) {
     router.back()

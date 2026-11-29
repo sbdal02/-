@@ -48,6 +48,7 @@ const title = computed(() => route.meta.title || '管理后台')
           v-for="item in nav"
           :key="item.path"
           :to="item.path"
+          :replace="route.path !== '/admin/dashboard'"
           class="nav-item"
           :class="{ on: route.path === item.path }"
         >
@@ -65,10 +66,16 @@ const title = computed(() => route.meta.title || '管理后台')
 
     <div class="main">
       <header class="topbar">
-        <div class="crumb">
-          <span>管理后台</span>
-          <i>/</i>
-          <strong>{{ title }}</strong>
+        <div class="bar-left">
+          <button class="top-back" aria-label="返回" @click="$back()">
+            <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
+            <span>返回</span>
+          </button>
+          <div class="crumb">
+            <span>管理后台</span>
+            <i>/</i>
+            <strong>{{ title }}</strong>
+          </div>
         </div>
         <div class="top-actions">
           <span class="env">管理员</span>
@@ -288,6 +295,16 @@ const title = computed(() => route.meta.title || '管理后台')
   color: rgba(223, 243, 239, 0.62);
 }
 
+.bar-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.top-back {
+  display: none;
+}
+
 .top-actions {
   display: flex;
   align-items: center;
@@ -409,6 +426,34 @@ const title = computed(() => route.meta.title || '管理后台')
   .topbar {
     height: 50px;
     padding: 0 14px;
+  }
+
+  .bar-left {
+    gap: 6px;
+  }
+
+  .top-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 30px;
+    padding: 0 9px 0 4px;
+    border: none;
+    border-radius: 9px;
+    background: var(--c-surface-2);
+    color: var(--c-ink);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .top-back svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .crumb span,
