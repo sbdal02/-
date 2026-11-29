@@ -83,12 +83,17 @@ function applyAdmin(user) {
   }
 }
 
-export async function register({ email, password, nickname, college, major, device }) {
+export async function register({ email, password, nickname, college, major, code, device }) {
   const mail = normalizeEmail(email)
   if (!EMAIL_RE.test(mail)) throw new Error('邮箱格式不正确')
   if (!password || password.length < 6) throw new Error('密码至少 6 位')
   const db = loadDb()
   if (db.users.some((u) => u.email === mail)) throw new Error('该邮箱已注册')
+  const verifyStore = db.verifyCodes || {}
+  const verifyRecord = verifyStore[codeKey(mail, 'register')]
+  if (!verifyRecord || verifyRecord.code !== String(code || '')) throw new Error('邮箱验证码不正确，请先获取验证码')
+  if (verifyRecord.expires < Date.now()) throw new Error('邮箱验证码已过期，请重新获取')
+  delete verifyStore[codeKey(mail, 'register')]
   const passwordHash = await bcrypt.hash(password, 10)
   const user = {
     id: nextId('user'),

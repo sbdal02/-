@@ -52,6 +52,10 @@ async function submit() {
     pushToast('请填写邮箱和密码', 'error')
     return
   }
+  if (mode.value === 'register' && !code.value.trim()) {
+    pushToast('请先获取并填写邮箱验证码', 'error')
+    return
+  }
   loading.value = true
   try {
     if (mode.value === 'login') {
@@ -62,7 +66,8 @@ async function submit() {
       await registerWithEmail({
         email: email.value.trim(),
         password: password.value,
-        nickname: nickname.value.trim()
+        nickname: nickname.value.trim(),
+        code: code.value.trim()
       })
       pushToast('注册成功')
       router.push('/m/onboarding')
@@ -84,6 +89,26 @@ async function sendCode() {
   sending.value = true
   try {
     const res = await api.sendCode({ email: email.value.trim(), purpose: 'reset' })
+    devCode.value = res.code || ''
+    startCountdown(60)
+    pushToast(res.dev ? '开发模式：验证码已显示在下方' : '验证码已发送，请注意查收（含垃圾箱）')
+  } catch (error) {
+    pushToast(error.message || '发送失败，请稍后重试', 'error')
+  } finally {
+    sending.value = false
+  }
+}
+
+async function sendRegisterCode() {
+  if (sending.value || countdown.value > 0) return
+  email.value = normalizeEmail(email.value)
+  if (!email.value) {
+    pushToast('请先填写邮箱', 'error')
+    return
+  }
+  sending.value = true
+  try {
+    const res = await api.sendCode({ email: email.value.trim(), purpose: 'register' })
     devCode.value = res.code || ''
     startCountdown(60)
     pushToast(res.dev ? '开发模式：验证码已显示在下方' : '验证码已发送，请注意查收（含垃圾箱）')
@@ -173,6 +198,17 @@ async function doReset() {
             autocomplete="current-password"
           />
         </label>
+
+        <div v-if="mode === 'register'" class="code-row">
+          <label class="field code-field">
+            <span>邮箱验证码</span>
+            <input v-model="code" placeholder="6 位验证码" inputmode="numeric" maxlength="6" />
+          </label>
+          <button class="code-btn" :disabled="sending || countdown > 0" @click="sendRegisterCode">
+            {{ sending ? '发送中…' : countdown > 0 ? countdown + 's' : '获取验证码' }}
+          </button>
+        </div>
+        <p v-if="mode === 'register' && devCode" class="dev-code">开发模式验证码：{{ devCode }}</p>
 
         <button class="btn btn-primary wide" :disabled="loading" @click="submit">
           {{ loading ? '处理中…' : mode === 'login' ? '登录' : '注册并登录' }}
