@@ -5,6 +5,7 @@ import { loadDb, saveDb, nextId, publicUser, isAdmin } from './db.js'
 import {
   register,
   login,
+  loginByCode,
   logout,
   getUserByToken,
   tokenFromRequest,
@@ -358,6 +359,16 @@ export async function handleApi(req, res) {
       const db = loadDb()
       const user = db.users.find((u) => result.user && u.id === result.user.id)
       audit(db, req, user, 'login', '登录成功')
+      saveDb()
+      json(res, result)
+      return true
+    }
+
+    if (path === '/api/auth/login-code' && method === 'POST') {
+      const result = await loginByCode(body)
+      const db = loadDb()
+      const user = db.users.find((u) => result.user && u.id === result.user.id)
+      audit(db, req, user, 'login', '验证码登录成功')
       saveDb()
       json(res, result)
       return true

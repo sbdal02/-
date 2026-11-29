@@ -81,6 +81,14 @@ export async function loginWithEmail(email, password) {
   return user
 }
 
+export async function loginWithCode(email, code) {
+  const { token, user } = await api.loginByCode({ email, code })
+  setToken(token)
+  auth.token = token
+  applyUser(user)
+  return user
+}
+
 export async function registerWithEmail(payload) {
   const { token, user } = await api.register(payload)
   setToken(token)

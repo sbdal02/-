@@ -138,6 +138,30 @@ export async function login({ email, password, device }) {
   return { token, user: publicUser(user) }
 }
 
+export async function loginByCode({ email, code, device }) {
+  const mail = normalizeEmail(email)
+  if (!EMAIL_RE.test(mail)) throw new Error('邮箱格式不正确')
+  const db = loadDb()
+  const key = codeKey(mail, 'login')
+  const record = (db.verifyCodes || {})[key]
+  if (!record || record.code !== String(code || '')) throw new Error('验证码不正确，请先获取验证码')
+  if (record.expires < Date.now()) throw new Error('验证码已过期，请重新获取')
+  const user = db.users.find((u) => u.email === mail)
+  if (!user) throw new Error('该邮箱尚未注册，请先注册')
+  if (user.disabled) throw new Error('该账号已被管理员禁用')
+  delete db.verifyCodes[key]
+  applyAdmin(user)
+  if (!user.uid) user.uid = generateUid(db)
+  assertDeviceAllowed(db, user.id, device)
+  const knownDevice = Object.values(db.sessions || {}).some((s) => s.userId === user.id && s.deviceId === (device && device.id))
+  const token = issueToken(db, user.id, device)
+  if (!knownDevice && Object.values(db.sessions || {}).filter((s) => s.userId === user.id).length > 1) {
+    notify(db, user.id, 'security', '新设备登录提醒', `你的账号在「${(device && device.name) || '未知设备'}」登录。如果这不是你本人操作，请到「设置 - 登录设备管理」退出该设备并修改密码。`)
+  }
+  saveDb()
+  return { token, user: publicUser(user) }
+}
+
 export function logout(token) {
   if (!token) return
   const db = loadDb()
@@ -284,7 +308,8 @@ export async function requestCode({ email, purpose = 'reset' }) {
     expires: Date.now() + 10 * 60 * 1000
   }
   saveDb()
-  const result = await sendVerifyCode(mail, code, purpose === 'reset' ? '找回密码' : '注册')
+  const purposeLabel = purpose === 'reset' ? '找回密码' : purpose === 'register' ? '注册' : purpose === 'login' ? '登录' : '身份验证'
+  const result = await sendVerifyCode(mail, code, purposeLabel)
   return {
     ok: true,
     dev: result.dev,

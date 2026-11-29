@@ -1,12 +1,13 @@
 <script setup>
 import { onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { pushToast, loginWithEmail, registerWithEmail } from '../store'
+import { pushToast, loginWithEmail, loginWithCode, registerWithEmail } from '../store'
 import { api } from '../api'
 
 
 const router = useRouter()
 const mode = ref('login')
+const loginBy = ref('password')
 const resetMode = ref(false)
 const email = ref('')
 const password = ref('')
@@ -48,18 +49,36 @@ onUnmounted(() => {
 
 async function submit() {
   email.value = normalizeEmail(email.value)
-  if (!email.value || !password.value) {
-    pushToast('请填写邮箱和密码', 'error')
+  if (!email.value) {
+    pushToast('请填写邮箱', 'error')
     return
   }
-  if (mode.value === 'register' && !code.value.trim()) {
-    pushToast('请先获取并填写邮箱验证码', 'error')
+  if (mode.value === 'register') {
+    if (!password.value) {
+      pushToast('请填写密码', 'error')
+      return
+    }
+    if (!code.value.trim()) {
+      pushToast('请先获取并填写邮箱验证码', 'error')
+      return
+    }
+  } else if (loginBy.value === 'code') {
+    if (!code.value.trim()) {
+      pushToast('请先获取并填写邮箱验证码', 'error')
+      return
+    }
+  } else if (!password.value) {
+    pushToast('请填写密码', 'error')
     return
   }
   loading.value = true
   try {
     if (mode.value === 'login') {
-      await loginWithEmail(email.value.trim(), password.value)
+      if (loginBy.value === 'code') {
+        await loginWithCode(email.value.trim(), code.value.trim())
+      } else {
+        await loginWithEmail(email.value.trim(), password.value)
+      }
       pushToast('登录成功')
       router.push('/m/home')
     } else {
@@ -109,6 +128,26 @@ async function sendRegisterCode() {
   sending.value = true
   try {
     const res = await api.sendCode({ email: email.value.trim(), purpose: 'register' })
+    devCode.value = res.code || ''
+    startCountdown(60)
+    pushToast(res.dev ? '开发模式：验证码已显示在下方' : '验证码已发送，请注意查收（含垃圾箱）')
+  } catch (error) {
+    pushToast(error.message || '发送失败，请稍后重试', 'error')
+  } finally {
+    sending.value = false
+  }
+}
+
+async function sendLoginCode() {
+  if (sending.value || countdown.value > 0) return
+  email.value = normalizeEmail(email.value)
+  if (!email.value) {
+    pushToast('请先填写邮箱', 'error')
+    return
+  }
+  sending.value = true
+  try {
+    const res = await api.sendCode({ email: email.value.trim(), purpose: 'login' })
     devCode.value = res.code || ''
     startCountdown(60)
     pushToast(res.dev ? '开发模式：验证码已显示在下方' : '验证码已发送，请注意查收（含垃圾箱）')
@@ -189,7 +228,13 @@ async function doReset() {
           <span>昵称</span>
           <input v-model="nickname" placeholder="同学怎么称呼你" maxlength="20" />
         </label>
-        <label class="field">
+
+        <div v-if="mode === 'login'" class="method-tabs">
+          <button :class="{ on: loginBy === 'password' }" @click="loginBy = 'password'">密码登录</button>
+          <button :class="{ on: loginBy === 'code' }" @click="loginBy = 'code'">验证码登录</button>
+        </div>
+
+        <label v-if="mode === 'register' || loginBy === 'password'" class="field">
           <span>密码</span>
           <input
             v-model="password"
@@ -198,6 +243,17 @@ async function doReset() {
             autocomplete="current-password"
           />
         </label>
+
+        <div v-if="mode === 'login' && loginBy === 'code'" class="code-row">
+          <label class="field code-field">
+            <span>邮箱验证码</span>
+            <input v-model="code" placeholder="6 位验证码" inputmode="numeric" maxlength="6" />
+          </label>
+          <button class="code-btn" :disabled="sending || countdown > 0" @click="sendLoginCode">
+            {{ sending ? '发送中…' : countdown > 0 ? countdown + 's' : '获取验证码' }}
+          </button>
+        </div>
+        <p v-if="mode === 'login' && loginBy === 'code' && devCode" class="dev-code">开发模式验证码：{{ devCode }}</p>
 
         <div v-if="mode === 'register'" class="code-row">
           <label class="field code-field">
@@ -364,6 +420,29 @@ async function doReset() {
 .mode-tabs button.on {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
+}
+
+.method-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+
+.method-tabs button {
+  flex: 1;
+  height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(234, 250, 247, 0.66);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.method-tabs button.on {
+  background: rgba(94, 234, 212, 0.18);
+  border-color: rgba(94, 234, 212, 0.6);
+  color: #eafffb;
 }
 
 .field {

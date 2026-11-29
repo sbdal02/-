@@ -28,6 +28,7 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: { ...payload, device: devicePayload() }, auth: false }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: { ...payload, device: devicePayload() }, auth: false }),
+  loginByCode: (payload) => request('/api/auth/login-code', { method: 'POST', body: { ...payload, device: devicePayload() }, auth: false }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   devices: () => request('/api/me/devices'),
   trustDevice: (id, trusted) => request(`/api/me/devices/${encodeURIComponent(id)}/trust`, { method: 'PUT', body: { trusted } }),
