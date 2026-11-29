@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { pushToast } from '../store'
 import { api } from '../api'
 import { findPreset, PROVIDER_PRESETS } from '../agentProviders'
+import { smartBack } from '../navigation'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,7 +60,7 @@ async function save() {
       model: model.value.trim()
     })
     pushToast(`已启用 ${providerName.value}`)
-    router.back()
+    smartBack(router)
   } catch (error) {
     pushToast(error.message || '保存失败', 'error')
   } finally {
@@ -71,7 +72,7 @@ async function reset() {
   try {
     await api.deleteAgentProvider()
     pushToast('已恢复默认模型（DeepSeek）')
-    router.back()
+    smartBack(router)
   } catch (error) {
     pushToast(error.message || '操作失败', 'error')
   }
@@ -81,7 +82,7 @@ async function reset() {
 <template>
   <div class="model-page">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="返回" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">模型配置</span>

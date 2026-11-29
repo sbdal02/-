@@ -48,7 +48,7 @@ function timeText(ts) {
 <template>
   <div class="feedback-page">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="返回" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">意见反馈</span>

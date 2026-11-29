@@ -96,7 +96,7 @@ function tabUnread(key) {
 <template>
   <div class="interactions">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="返回" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">互动消息</span>

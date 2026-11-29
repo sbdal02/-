@@ -21,7 +21,7 @@ function chooseFont(key) {
 <template>
   <div class="display">
     <header class="nav">
-      <button class="nav-icon" aria-label="back" @click="router.back()">
+      <button class="nav-icon" aria-label="back" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">{{ t('display.title') }}</span>

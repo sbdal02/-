@@ -5,6 +5,7 @@ import Avatar from '../components/Avatar.vue'
 import { currentUser, saveProfile, pushToast } from '../store'
 import { api } from '../api'
 import { compressImage } from '../image'
+import { smartBack } from '../navigation'
 
 const router = useRouter()
 const fileInput = ref(null)
@@ -62,7 +63,7 @@ async function save() {
   try {
     await saveProfile({ ...form.value, avatar: avatarUrl.value })
     pushToast('资料已保存')
-    router.back()
+    smartBack(router)
   } catch (error) {
     pushToast(error.message || '保存失败', 'error')
   } finally {
@@ -74,7 +75,7 @@ async function save() {
 <template>
   <div class="edit">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="返回" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <strong>个人信息</strong>

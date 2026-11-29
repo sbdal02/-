@@ -40,7 +40,12 @@ function isActive(key) {
 <template>
   <nav class="tabbar">
     <template v-for="(tab, index) in tabs" :key="tab.key">
-      <router-link :to="tab.path" class="tab" :class="{ active: isActive(tab.key) }">
+      <router-link
+        :to="tab.path"
+        :replace="route.path !== '/m/home'"
+        class="tab"
+        :class="{ active: isActive(tab.key) }"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path :d="tab.icon" />
         </svg>

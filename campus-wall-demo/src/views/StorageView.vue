@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { pushToast } from '../store'
 import { api } from '../api'
+import { smartBack } from '../navigation'
 
 const router = useRouter()
 
@@ -68,7 +69,7 @@ function clearLocal() {
 }
 
 function goBack() {
-  router.back()
+  smartBack(router)
 }
 </script>
 

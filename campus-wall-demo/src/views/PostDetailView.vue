@@ -432,7 +432,7 @@ function submitReport() {
 <template>
   <div v-if="post" class="detail">
     <header class="nav">
-      <button class="nav-icon" aria-label="返回" @click="router.back()">
+      <button class="nav-icon" aria-label="返回" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">动态</span>

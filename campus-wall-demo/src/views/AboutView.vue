@@ -12,7 +12,7 @@ const buildDate = '2026-11-28'
 <template>
   <div class="about-page">
     <header class="nav">
-      <button class="nav-icon" aria-label="back" @click="router.back()">
+      <button class="nav-icon" aria-label="back" @click="$back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
       <span class="nav-title">{{ t('about.title') }}</span>
