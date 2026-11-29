@@ -461,7 +461,8 @@ async function doReset() {
   font-size: 12px;
   color: #7b9996;
   flex: none;
-  width: 42px;
+  min-width: 42px;
+  white-space: nowrap;
 }
 
 .field input {
@@ -475,21 +476,22 @@ async function doReset() {
 }
 
 .code-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
+  display: flex;
   align-items: stretch;
   gap: 8px;
   margin-bottom: 10px;
 }
 
 .code-field {
+  flex: 1;
+  min-width: 0;
   margin-bottom: 0;
 }
 
 .code-btn {
-  min-width: 100px;
+  flex: none;
   height: 48px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid rgba(110, 231, 215, 0.5);
   border-radius: 13px;
   background: rgba(110, 231, 215, 0.14);
@@ -497,6 +499,17 @@ async function doReset() {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .field span {
+    font-size: 11px;
+  }
+
+  .code-btn {
+    padding: 0 9px;
+    font-size: 11px;
+  }
 }
 
 .code-btn:disabled {
