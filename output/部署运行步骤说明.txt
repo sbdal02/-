@@ -1,4 +1,4 @@
-火洲校园墙 v1.2.0
+火洲校园墙 v1.3.0
 部署运行步骤说明
 ==================================================
 
@@ -50,8 +50,8 @@ huozhou-campus-wall/
 三、方式二：Linux 服务器 + systemd（生产推荐）
 
 1. 上传并解压
-   scp huozhou-campus-wall-v1.2.0-交付版.zip root@服务器IP:/opt/
-   cd /opt && unzip 火洲校园墙-v1.2.0-交付版.zip
+   scp huozhou-campus-wall-v1.3.0-交付版.zip root@服务器IP:/opt/
+   cd /opt && unzip 火洲校园墙-v1.3.0-交付版.zip
    mv huozhou-campus-wall tuzhiyuan
 
 2. 安装依赖并构建
