@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadDb, saveDb, nextId, publicUser, isAdmin } from './db.js'
+import { loadDb, saveDb, nextId, publicUser, isAdmin, isOwner } from './db.js'
 import {
   register,
   login,
@@ -65,6 +65,16 @@ function requireAdmin(req) {
   const user = requireUser(req)
   if (!isAdmin(user)) {
     const error = new Error('无管理员权限')
+    error.status = 403
+    throw error
+  }
+  return user
+}
+
+function requireOwner(req) {
+  const user = requireUser(req)
+  if (!isOwner(user)) {
+    const error = new Error('仅官方账号可设置管理员')
     error.status = 403
     throw error
   }
@@ -296,10 +306,16 @@ function chatPreview(last) {
   return ''
 }
 
+function roleOf(user) {
+  if (!user) return ''
+  if (isOwner(user)) return 'owner'
+  return user.role === 'admin' ? 'admin' : ''
+}
+
 function decoratePost(post, db, viewerId) {
   const author = db.users.find((u) => u.id === post.userId)
   const anonymous = Boolean(post.anonymous)
-  const isOwner = Boolean(viewerId && post.userId === viewerId)
+  const isSelf = Boolean(viewerId && post.userId === viewerId)
   return {
     id: post.id,
     channel: post.channel || '闲聊',
@@ -312,7 +328,8 @@ function decoratePost(post, db, viewerId) {
     mentions: post.mentions || [],
     authorName: anonymous ? '匿名同学' : author?.nickname || post.authorName || '同学',
     authorAvatar: anonymous ? '匿' : author?.avatar || '同',
-    authorId: anonymous && !isOwner ? null : post.userId,
+    authorRole: anonymous ? '' : roleOf(author),
+    authorId: anonymous && !isSelf ? null : post.userId,
     likeCount: (post.likes || []).length,
     liked: viewerId ? (post.likes || []).includes(viewerId) : false,
     favorited: viewerId
@@ -924,6 +941,7 @@ export async function handleApi(req, res) {
       const db = loadDb()
       const post = db.posts.find((p) => String(p.id) === parts[2])
       const isPostOwner = Boolean(post && post.userId === user.id)
+      const authorMap = new Map(db.users.map((u) => [u.id, u]))
       const list = db.comments
         .filter((c) => String(c.postId) === parts[2])
         .sort((a, b) => a.createdAt - b.createdAt)
@@ -938,13 +956,14 @@ export async function handleApi(req, res) {
             userId: anonymous && !isMine ? null : c.userId,
             authorName: anonymous ? '匿名同学' : c.authorName,
             authorAvatar: anonymous ? '匿' : c.authorAvatar,
+            authorRole: anonymous ? '' : roleOf(authorMap.get(c.userId)),
             anonymous,
             ai: Boolean(c.ai),
             images: c.images || [],
             mentions: c.mentions || [],
             body: c.body,
             createdAt: c.createdAt,
-            canDelete: isMine || isPostOwner || Boolean(user.isAdmin)
+            canDelete: isMine || isPostOwner || Boolean(isAdmin(user))
           }
         })
       json(res, { comments: list })
@@ -1041,7 +1060,7 @@ export async function handleApi(req, res) {
       if (!comment) throw Object.assign(new Error('评论不存在'), { status: 404 })
       const post = db.posts.find((p) => p.id === comment.postId)
       const isPostOwner = Boolean(post && post.userId === user.id)
-      if (comment.userId !== user.id && !isPostOwner && !user.isAdmin) {
+      if (comment.userId !== user.id && !isPostOwner && !isAdmin(user)) {
         throw Object.assign(new Error('只能删除自己的评论，或管理自己帖子下的评论'), { status: 403 })
       }
       const ids = collectCommentIds(db, comment.id)
@@ -1780,12 +1799,28 @@ export async function handleApi(req, res) {
       return true
     }
 
+    if (parts[1] === 'admin' && parts[2] === 'users' && parts[3] && parts[4] === 'role' && method === 'POST') {
+      requireOwner(req)
+      const db = loadDb()
+      const target = db.users.find((u) => String(u.id) === parts[3])
+      if (!target) throw Object.assign(new Error('用户不存在'), { status: 404 })
+      if (isOwner(target)) throw new Error('官方账号身份不可修改')
+      const role = body.role === 'admin' ? 'admin' : 'user'
+      target.role = role
+      target.isAdmin = role === 'admin'
+      saveDb()
+      json(res, { ok: true, role, user: publicUser(target) })
+      return true
+    }
+
     if (parts[1] === 'admin' && parts[2] === 'users' && parts[3] && parts[4] === 'toggle' && method === 'POST') {
       const admin = requireAdmin(req)
       const db = loadDb()
       const target = db.users.find((u) => String(u.id) === parts[3])
       if (!target) throw Object.assign(new Error('用户不存在'), { status: 404 })
       if (target.email === admin.email) throw new Error('不能操作自己的账号')
+      if (isOwner(target)) throw new Error('官方账号不可禁用')
+      if (!isOwner(admin) && isAdmin(target)) throw new Error('仅官方账号可操作管理员')
       target.disabled = !target.disabled
       if (target.disabled) {
         Object.keys(db.sessions).forEach((token) => {
@@ -1804,7 +1839,7 @@ export async function handleApi(req, res) {
       if (index < 0) throw Object.assign(new Error('用户不存在'), { status: 404 })
       const target = db.users[index]
       if (target.id === admin.id) throw new Error('不能注销自己的账号')
-      if (target.isAdmin) throw new Error('不能注销管理员账号')
+      if (target.isAdmin || isAdmin(target)) throw new Error('不能注销管理员账号')
       db.users.splice(index, 1)
       Object.keys(db.sessions).forEach((token) => {
         if (db.sessions[token].userId === target.id) delete db.sessions[token]

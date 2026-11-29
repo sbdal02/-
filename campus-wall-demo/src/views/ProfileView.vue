@@ -40,8 +40,11 @@ function openMap() {
       <div class="identity">
         <div class="name-row">
           <strong>{{ currentUser.name || '同学' }}</strong>
-          <span class="badge" :class="currentUser.isAdmin ? 'admin' : 'student'">
-            {{ currentUser.isAdmin ? '管理员' : '学生' }}
+          <span
+            class="role-badge"
+            :class="currentUser.role === 'owner' ? 'role-official' : currentUser.role === 'admin' ? 'role-admin' : 'role-student'"
+          >
+            {{ currentUser.role === 'owner' ? '官方' : currentUser.role === 'admin' ? '管理员' : '学生' }}
           </span>
         </div>
         <p class="uid">用户ID：{{ currentUser.uid || '—' }}</p>

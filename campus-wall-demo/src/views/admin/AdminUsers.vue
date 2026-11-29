@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { pushToast } from '../../store'
+import { currentUser, pushToast } from '../../store'
 import { api } from '../../api'
 
 const keyword = ref('')
@@ -41,6 +41,24 @@ async function load() {
 }
 
 onMounted(load)
+
+const viewerIsOwner = computed(() => currentUser.role === 'owner')
+
+async function setRole(user, role) {
+  const label = role === 'admin' ? '管理员' : '普通学生'
+  if (!window.confirm(`确定将「${user.nickname}」设为${label}吗？`)) return
+  acting.value = true
+  try {
+    const res = await api.setUserRole(user.id, role)
+    user.role = res.role
+    user.isAdmin = res.role === 'admin'
+    pushToast(role === 'admin' ? '已设为管理员' : '已取消管理员身份')
+  } catch (error) {
+    pushToast(error.message || '操作失败', 'error')
+  } finally {
+    acting.value = false
+  }
+}
 
 async function toggle(user) {
   const action = user.disabled ? '恢复正常使用' : '禁用'
@@ -130,15 +148,27 @@ async function remove(user) {
                 {{ user.disabled ? '已禁用' : '正常' }}
               </span>
             </td>
-            <td data-label="身份">{{ user.isAdmin ? '管理员' : '学生' }}</td>
+            <td data-label="身份">
+              <span
+                class="role-badge"
+                :class="user.role === 'owner' ? 'role-official' : user.role === 'admin' ? 'role-admin' : 'role-student'"
+              >
+                {{ user.role === 'owner' ? '官方' : user.role === 'admin' ? '管理员' : '学生' }}
+              </span>
+            </td>
             <td class="right" data-label="操作">
-              <template v-if="!user.isAdmin">
-                <button class="link" :class="{ danger: !user.disabled }" :disabled="acting" @click="toggle(user)">
-                  {{ user.disabled ? '恢复正常' : '禁用' }}
-                </button>
-                <button class="link danger" :disabled="acting" @click="remove(user)">注销账号</button>
+              <template v-if="user.role !== 'owner'">
+                <button v-if="viewerIsOwner && user.role !== 'admin'" class="link" :disabled="acting" @click="setRole(user, 'admin')">设为管理员</button>
+                <button v-if="viewerIsOwner && user.role === 'admin'" class="link danger" :disabled="acting" @click="setRole(user, 'user')">取消管理员</button>
+                <template v-if="user.role !== 'admin'">
+                  <button class="link" :class="{ danger: !user.disabled }" :disabled="acting" @click="toggle(user)">
+                    {{ user.disabled ? '恢复正常' : '禁用' }}
+                  </button>
+                  <button class="link danger" :disabled="acting" @click="remove(user)">注销账号</button>
+                </template>
+                <span v-else-if="!viewerIsOwner" class="no-op">仅官方可操作</span>
               </template>
-              <span v-else class="no-op">管理员账号不可操作</span>
+              <span v-else class="no-op">官方账号不可操作</span>
             </td>
           </tr>
           <tr v-if="!list.length">

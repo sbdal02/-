@@ -301,6 +301,7 @@ function mapPost(data) {
     id: data.id,
     author: data.authorName,
     avatar: data.authorAvatar,
+    authorRole: data.authorRole || '',
     anonymous: Boolean(data.anonymous),
     anonName: data.anonymous ? '匿名同学' : '',
     channelName: data.channel,
@@ -319,6 +320,7 @@ function mapComment(data) {
     id: data.id,
     author: data.authorName,
     avatar: data.authorAvatar,
+    authorRole: data.authorRole || '',
     anonymous: Boolean(data.anonymous),
     userId: data.userId,
     parentId: data.parentId || null,
@@ -459,8 +461,10 @@ function submitReport() {
         <div class="who">
           <div class="name-row">
             <strong>{{ post.anonymous ? post.anonName : post.author }}</strong>
+            <span v-if="!post.anonymous && post.authorRole === 'owner'" class="role-badge role-official"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.8-4.3 4.1 1 5.8L12 16.7 6.8 19.5l1-5.8-4.3-4.1 5.9-.8z" /></svg>官方</span>
+            <span v-else-if="!post.anonymous && post.authorRole === 'admin'" class="role-badge role-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.6c0 4.3-2.9 7.6-7 9.4-4.1-1.8-7-5.1-7-9.4V6z" /></svg>管理员</span>
             <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
-            <span v-if="!post.anonymous" class="tag tag-channel">认证学生</span>
+            <span v-if="!post.anonymous && !post.authorRole" class="tag tag-channel">认证学生</span>
           </div>
           <span class="meta">{{ post.channelName }} · {{ postTime }}</span>
         </div>
@@ -513,9 +517,11 @@ function submitReport() {
         <div class="c-main">
           <div class="c-top">
             <strong>{{ item.author }}</strong>
+            <span v-if="!item.ai && item.authorRole === 'owner'" class="role-badge role-official"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.8-4.3 4.1 1 5.8L12 16.7 6.8 19.5l1-5.8-4.3-4.1 5.9-.8z" /></svg>官方</span>
+            <span v-else-if="!item.ai && item.authorRole === 'admin'" class="role-badge role-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.6c0 4.3-2.9 7.6-7 9.4-4.1-1.8-7-5.1-7-9.4V6z" /></svg>管理员</span>
             <span v-if="item.ai" class="tag-ai">AI</span>
             <span v-else-if="item.anonymous" class="tag-anon">匿名</span>
-            <span v-else class="tag-real">实名</span>
+            <span v-else-if="!item.authorRole" class="tag-real">实名</span>
             <span class="time">{{ item.time }}</span>
           </div>
           <p v-html="renderBody(item.body)"></p>

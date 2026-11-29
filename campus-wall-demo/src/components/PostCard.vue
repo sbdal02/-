@@ -61,6 +61,8 @@ function isImageAvatar(value) {
       <div class="who">
         <div class="name-row">
           <span class="name">{{ post.anonymous ? (post.anonName || post.author) : post.author }}</span>
+          <span v-if="post.authorRole === 'owner'" class="role-badge role-official"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.8-4.3 4.1 1 5.8L12 16.7 6.8 19.5l1-5.8-4.3-4.1 5.9-.8z" /></svg>官方</span>
+          <span v-else-if="post.authorRole === 'admin'" class="role-badge role-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.6c0 4.3-2.9 7.6-7 9.4-4.1-1.8-7-5.1-7-9.4V6z" /></svg>管理员</span>
           <span v-if="post.anonymous" class="tag tag-anon">匿名</span>
           <span v-if="post.visibility === 'private'" class="tag tag-vis">私密</span>
           <span v-else-if="post.visibility === 'friends'" class="tag tag-vis">仅好友</span>

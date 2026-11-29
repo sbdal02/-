@@ -121,6 +121,7 @@ export const api = {
   adminUsers: () => request('/api/admin/users'),
   adminPosts: () => request('/api/admin/posts'),
   toggleUser: (id) => request(`/api/admin/users/${id}/toggle`, { method: 'POST' }),
+  setUserRole: (id, role) => request(`/api/admin/users/${id}/role`, { method: 'POST', body: { role } }),
   deleteUser: (id) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
   adminDeletePost: (id) => request(`/api/admin/posts/${id}`, { method: 'DELETE' }),
 

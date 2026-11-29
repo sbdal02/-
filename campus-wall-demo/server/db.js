@@ -125,8 +125,12 @@ export function update(mutator) {
   return result
 }
 
+export function isOwner(user) {
+  return Boolean(user && user.email === ADMIN_EMAIL)
+}
+
 export function isAdmin(user) {
-  return Boolean(user && user.email === ADMIN_EMAIL && user.isAdmin)
+  return Boolean(user && (user.email === ADMIN_EMAIL || user.role === 'admin'))
 }
 
 export function generateUid(db) {
@@ -155,6 +159,7 @@ export function publicUser(user) {
     grade: user.grade || '',
     className: user.className || '',
     studentNo: user.studentNo || '',
+    role: isOwner(user) ? 'owner' : user.role === 'admin' ? 'admin' : 'user',
     isAdmin: isAdmin(user),
     profileCompleted: Boolean(user.studentNo && user.college && user.major),
     createdAt: user.createdAt

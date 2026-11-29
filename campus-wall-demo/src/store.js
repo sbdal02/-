@@ -39,6 +39,7 @@ function applyUser(user) {
     grade: user.grade || '',
     className: user.className || '',
     studentNo: user.studentNo || '',
+    role: user.role || (user.isAdmin ? 'admin' : 'user'),
     isAdmin: Boolean(user.isAdmin),
     profileCompleted: Boolean(user.profileCompleted),
     verified: true
