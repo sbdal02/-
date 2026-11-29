@@ -1,0 +1,196 @@
+火洲校园墙 v1.2.0
+部署运行步骤说明
+==================================================
+
+一、交付包目录结构
+
+huozhou-campus-wall/
+   dist/                 前端构建产物（已包含，可直接运行）
+   src/                  前端源码（Vue 3 单文件组件）
+   server/               后端源码（Node.js 原生 HTTP 服务）
+     api.js              业务接口
+     auth.js             注册、登录、验证码、设备管理
+     db.js               JSON 数据库读写与初始化
+     index.js            服务入口（接口 + 静态页面托管）
+     llm.js              AI 模型调用
+     mailer.js           邮箱验证码发送
+     voice.js            语音识别与合成
+     audit.js            操作审计
+     public/             静态资源
+     .env.example        环境变量模板（不含真实密钥）
+   package.json          依赖与启动脚本
+   package-lock.json     依赖锁定文件
+   vite.config.js        构建配置
+   index.html            页面入口
+   Dockerfile            容器镜像构建文件
+   docker-compose.yml    容器编排配置
+   README.md             项目说明
+
+说明：交付包不包含 node_modules、server/.env、server/data（用户数据）与 server/uploads（用户上传图片），首次启动会自动创建空数据库，不会带入任何真实用户数据与密钥。
+
+
+二、方式一：本地或内网直接运行（最快）
+
+1. 安装 Node.js 18+（推荐 22）
+2. 进入项目目录，执行 npm install
+3. 执行 npm run build（dist 已附带，可跳过）
+4. 执行 npm run server
+5. 浏览器访问 http://localhost:3001
+
+手机在同一 WiFi 下访问：
+   http://电脑局域网IP:3001
+   电脑 IP 查询：Windows 执行 ipconfig，Linux/macOS 执行 ifconfig 或 ip addr
+   Windows 首次运行如弹出防火墙提示，选择“允许访问”
+
+开发调试模式（热更新，前后端分离端口）：
+   npm run dev      启动 Vite 开发服务器
+   npm run server   另开一个终端启动后端接口
+
+
+三、方式二：Linux 服务器 + systemd（生产推荐）
+
+1. 上传并解压
+   scp huozhou-campus-wall-v1.2.0-交付版.zip root@服务器IP:/opt/
+   cd /opt && unzip 火洲校园墙-v1.2.0-交付版.zip
+   mv huozhou-campus-wall tuzhiyuan
+
+2. 安装依赖并构建
+   cd /opt/tuzhiyuan
+   npm install --registry=https://registry.npmmirror.com
+   npm run build
+   npm prune --omit=dev
+
+3. 配置环境变量
+   cp server/.env.example server/.env
+   编辑 server/.env 填写密钥与 SMTP（不需要的功能可留空）
+   chmod 600 server/.env
+
+4. 创建 systemd 服务
+   vi /etc/systemd/system/campus-wall.service
+
+[Unit]
+Description=Campus Wall Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/tuzhiyuan
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=PORT=3001
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+
+5. 启动并设置开机自启
+   systemctl daemon-reload
+   systemctl enable campus-wall
+   systemctl restart campus-wall
+   systemctl status campus-wall
+
+6. 验证
+   curl http://127.0.0.1:3001/api/health
+   curl -I http://127.0.0.1:3001/
+   ss -lntp | grep 3001
+
+7. 放行端口（云服务器安全组 + 系统防火墙）
+   firewall-cmd --add-port=3001/tcp --permanent && firewall-cmd --reload
+   或 ufw allow 3001/tcp
+
+
+四、方式三：Docker Compose
+
+1. 配置环境变量
+   cp server/.env.example server/.env
+   填写需要的密钥，无需修改端口映射
+
+2. 构建并启动
+   docker compose up -d --build
+
+3. 查看状态
+   docker compose ps
+   docker compose logs -f --tail=50
+
+4. 访问
+   http://服务器IP:3001
+
+说明：数据与上传图片使用命名卷 campus-data、campus-uploads 持久化，删除容器不会丢数据；容器内时区为 Asia/Shanghai。
+
+
+五、Nginx 反向代理（可选，用于 80/443 与 HTTPS）
+
+server {
+    listen 80;
+    server_name 你的域名;
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+注意：手机端调用摄像头扫码需要 HTTPS 环境，使用 IP + HTTP 访问时建议改用“从相册选择二维码”。
+
+
+六、数据备份与恢复
+
+需要备份的两个位置：
+   server/data/db.json     全部业务数据
+   server/uploads/         用户上传的图片
+
+备份命令示例：
+   cd /opt/tuzhiyuan
+   tar -czf /opt/backup-$(date +%F).tar.gz server/data server/uploads
+
+恢复：
+   systemctl stop campus-wall
+   tar -xzf /opt/backup-日期.tar.gz -C /opt/tuzhiyuan
+   systemctl start campus-wall
+
+建议每日定时备份，并把备份文件转存到其他机器或对象存储。
+
+
+七、发布更新流程
+
+1. 本地修改并验证通过
+2. npm run build 重新构建
+3. 打包源码与 dist（排除 node_modules、server/.env、server/data、server/uploads）
+4. 服务器上先备份 db.json 与 uploads
+5. 解压覆盖代码，保留 server/.env、server/data、server/uploads
+6. systemctl restart campus-wall
+7. 检查 systemctl status 与 /api/health
+
+若新版本异常，回滚方式：恢复备份的代码包与数据目录，重新启动服务。
+
+
+八、运行排查
+
+1. 服务启动失败
+   journalctl -u campus-wall -n 100 --no-pager
+   常见原因：Node 版本过低、依赖未安装、端口被占用、.env 格式错误
+
+2. 页面 404 或白屏
+   确认 dist 目录存在，且 server/index.js 有“前端页面：已托管 dist”日志
+
+3. 接口 500
+   查看服务日志中的堆栈；数据库文件损坏时，可停服后用备份的 db.json 替换
+
+4. AI 功能不可用
+   检查 DEEPSEEK_API_KEY 是否有效、账户余额是否充足
+
+5. 识图、语音不可用
+   检查 QWEN_API_KEY 是否有效及额度
+
+6. 注册收不到验证码
+   未配置 SMTP 时为开发模式，验证码显示在页面上；生产环境需配置 SMTP_HOST、SMTP_USER、SMTP_PASS
+
+7. 手机打不开
+   确认与服务器网络互通、端口已放行、使用正确的局域网或公网地址

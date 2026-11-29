@@ -1,0 +1,149 @@
+火洲校园墙 v1.2.0
+环境依赖说明与一键安装脚本
+==================================================
+
+一、运行环境要求
+
+1. 操作系统
+   - Windows 10 / 11、macOS 12+、Linux（Ubuntu 20.04 及以上）
+   - 本项目已在 Windows 11 与 Ubuntu 24.04 上验证运行
+
+2. Node.js
+   - 版本要求：Node.js 18 及以上（推荐 Node.js 22 LTS）
+   - 项目 Docker 镜像与线上环境均使用 Node.js 22
+   - 安装包下载：https://nodejs.org/zh-cn/download
+
+3. npm
+   - 随 Node.js 一起安装，版本 9 及以上即可
+
+4. 浏览器
+   - Chrome / Edge 90+、Safari 15+、微信内置浏览器
+   - 手机端建议使用同一 WiFi 访问电脑 IP，或直接访问已部署的公网地址
+
+5. 可选组件
+   - Docker 24+ 与 Docker Compose v2（用于容器化部署）
+   - Nginx（用于反向代理和 HTTPS，可选）
+
+6. 端口与磁盘
+   - 默认端口：3001（可在 server/.env 中通过 PORT 修改）
+   - 交付包源码约 2MB，安装依赖后约 40-60MB
+   - 运行数据保存在 server/data/db.json 与 server/uploads/，需预留磁盘空间
+
+
+二、项目依赖清单
+
+运行时依赖（7 个）
+   vue            3.5.46     前端框架
+   vue-router     4.6.5      前端路由
+   vue-i18n       11.4.24    中英文多语言
+   bcryptjs       3.0.3      密码哈希
+   nodemailer     10.6.1     邮箱验证码发送
+   qrcode         1.5.4      生成用户二维码
+   jsqr           1.4.0      二维码识别
+
+开发依赖（2 个）
+   vite                 6.4.6    构建工具与本地开发服务器
+   @vitejs/plugin-vue   5.2.4    Vue 单文件组件编译插件
+
+说明：交付包不包含 node_modules，首次安装时由 npm 自动下载。
+
+
+三、一键安装脚本
+
+交付版已经移除全部 API Key 与邮箱密钥，安装脚本会自动生成配置文件，并把密钥项留空。如需使用小墙AI、识图、语音、邮箱验证码，请自行申请并填写。
+
+【Windows】把下面内容保存为 install.bat，放在项目根目录（与 package.json 同级），双击运行：
+
+@echo off
+chcp 65001 >nul
+cd /d %~dp0
+where node >nul 2>nul
+if errorlevel 1 (
+  echo 未检测到 Node.js，请先安装 Node.js 18 或更高版本：https://nodejs.org/zh-cn/download
+  pause
+  exit /b 1
+)
+if not exist server\.env (
+  copy /Y server\.env.example server\.env >nul
+  powershell -NoProfile -Command "$p='server\.env'; (Get-Content $p) -replace '^DEEPSEEK_API_KEY=.*','DEEPSEEK_API_KEY=' -replace '^QWEN_API_KEY=.*','QWEN_API_KEY=' -replace '^SMTP_PASS=.*','SMTP_PASS=' | Set-Content $p -Encoding UTF8"
+  echo 已生成 server\.env，密钥项已留空。
+)
+call npm install --registry=https://registry.npmmirror.com
+if errorlevel 1 (
+  echo 依赖安装失败，请检查网络后重试。
+  pause
+  exit /b 1
+)
+call npm run build
+echo.
+echo 安装完成。运行 npm run server 启动服务，浏览器访问 http://localhost:3001
+pause
+
+【Linux / macOS】把下面内容保存为 install.sh，执行 chmod +x install.sh 后运行：
+
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")"
+command -v node >/dev/null 2>&1 || { echo "请先安装 Node.js 18+：https://nodejs.org/zh-cn/download"; exit 1; }
+if [ ! -f server/.env ]; then
+  cp server/.env.example server/.env
+  sed -i.bak -E 's/^(DEEPSEEK_API_KEY|QWEN_API_KEY|SMTP_PASS)=.*/\1=/' server/.env
+  echo "已生成 server/.env，密钥项已留空。"
+fi
+npm install --registry=https://registry.npmmirror.com
+npm run build
+echo "安装完成。运行 npm run server 启动，访问 http://localhost:3001"
+
+手动安装等价命令（任选其一）：
+   npm install
+   npm run build
+   npm run server
+
+
+四、环境变量配置（server/.env）
+
+配置模板见 server/.env.example，逐项说明：
+
+   DEEPSEEK_API_KEY    小墙AI 对话模型 Key（以 sk- 开头）
+   DEEPSEEK_BASE_URL   模型服务地址，默认 https://api.deepseek.com
+   DEEPSEEK_MODEL      模型名称，默认 deepseek-chat
+   QWEN_API_KEY        识图、语音识别与语音合成 Key
+   QWEN_ASR_MODEL      语音识别模型
+   QWEN_TTS_MODEL      语音合成模型
+   SMTP_HOST           发件邮箱 SMTP 服务器，QQ 邮箱为 smtp.qq.com
+   SMTP_PORT           SMTP 端口，SSL 使用 465
+   SMTP_USER           发件邮箱地址
+   SMTP_PASS           邮箱 SMTP 授权码（不是登录密码）
+   ADMIN_EMAIL         管理员账号邮箱（管理后台权限识别）
+   PORT                服务端口，默认 3001
+
+注意：
+   1. server/.env 含密钥，严禁提交到公开代码仓库或打包外发。
+   2. 不配置 DEEPSEEK_API_KEY 时，小墙AI 会提示“请先配置 API Key”，其余功能正常。
+   3. 不配置 SMTP_PASS 时，邮箱验证码进入开发模式，验证码直接显示在页面上，便于本地演示；正式上线必须配置真实 SMTP。
+
+
+五、安装结果自检
+
+1. 启动服务：npm run server
+2. 浏览器访问：http://localhost:3001
+3. 接口自检：http://localhost:3001/api/health 应返回 {"ok":true,...}
+4. 出现“前端页面：已托管 dist”说明构建产物加载正常
+
+
+六、常见问题
+
+1. npm install 很慢或失败
+   已默认使用国内镜像 https://registry.npmmirror.com，可更换为其他可用镜像。
+
+2. 端口被占用
+   修改 server/.env 中的 PORT，或结束占用 3001 端口的进程。
+
+3. 页面打不开但接口正常
+   确认已执行 npm run build，dist 目录存在。
+
+4. 手机访问不了电脑上的服务
+   确认手机与电脑在同一 WiFi，使用电脑局域网 IP 访问；Windows 防火墙需放行 3001 端口。
+
+5. 首次启动没有数据
+   系统会自动创建 server/data/db.json 并生成空数据结构，属于正常现象。
