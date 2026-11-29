@@ -211,16 +211,35 @@ async function handleLost(message, lang = 'zh-CN') {
     {
       role: 'system',
       content:
-        '你是校园失物招领调度 Agent。请从用户输入中抽取失物信息，只返回 JSON，不要输出其他内容。字段：place(地点，如信息工程学院实训楼/图书馆/红石榴餐饮广场/体艺馆), item(物品，如校园卡/耳机/钥匙), feature(特征，如颜色/尾号/品牌，没有则空字符串), time(时间，如今天下午/昨天，没有则空字符串)。如果用户输入与失物无关，返回 {"intent":"other"}。' + langInstruction(lang)
+        '你是校园失物招领调度 Agent。请分析用户输入，只返回 JSON，不要输出其他内容。先判断意图 role：用户在找自己丢失的物品时返回 "lost"；用户捡到了别人的物品、想归还失主时返回 "found"；与失物招领无关时返回 "other"。当 role 为 lost 或 found 时，额外抽取字段：place(地点，如信息工程学院实训楼/图书馆/红石榴餐饮广场/体艺馆), item(物品，如校园卡/耳机/钥匙), feature(特征，如颜色/尾号/品牌，没有则空字符串), time(时间，如今天下午/昨天，没有则空字符串)。示例：{"role":"lost","place":"实训楼","item":"校园卡","feature":"","time":"昨天"}；{"role":"found","place":"食堂","item":"钥匙","feature":"一串三把","time":"今天中午"}；{"role":"other"}。' + langInstruction(lang)
     },
     { role: 'user', content: message }
   ])
   const slots = extractJson(slotsText)
-  if (slots.intent === 'other') {
+  if (slots.role === 'other' || (!slots.role && slots.intent === 'other')) {
     return {
-      reply: '我主要负责帮你找失物。你可以告诉我：在哪里、丢了什么、大概什么时候。',
-      steps: [{ agent: '调度 Agent', text: '未识别到失物信息，已引导用户补充' }],
+      reply: '我主要负责失物招领这块～你可以告诉我：是丢了东西，还是捡到了东西？大概在哪里、什么东西、什么时候。',
+      steps: [{ agent: '调度 Agent', text: '未识别到失物招领相关内容，已引导用户补充' }],
       result: null
+    }
+  }
+
+  if (slots.role === 'found') {
+    const thing = slots.item ? `「${slots.item}」` : '物品'
+    const whereText = slots.place ? `在${slots.place}` : '在哪里'
+    return {
+      reply: `你捡到${thing}啦，谢谢你愿意归还～不过要麻烦你先做一步：把物品信息发布到「失物招领」频道，写清是什么、${whereText}捡到的、什么时候捡到、怎么联系你。这样丢东西的同学才能在失物频道看到并直接联系你。小墙AI 没法直接替你联系失主，也没法帮你保管物品，所以发布招领动态是最快的办法～`,
+      steps: [
+        { agent: '调度 Agent', text: `识别为「捡到物品」：物品=${slots.item || '未说明'}，地点=${slots.place || '未说明'}，时间=${slots.time || '未说明'}` },
+        { agent: '引导 Agent', text: '捡到物品需先发布招领动态，失主才能在失物频道看到并联系你' }
+      ],
+      result: {
+        title: '建议先发布一条招领动态',
+        items: [],
+        action: '去发布招领动态',
+        actionKey: 'publishLost',
+        note: '发布时写清物品、地点、时间与联系方式；失主看到会主动联系你，小墙AI 不代管物品。'
+      }
     }
   }
 
@@ -234,7 +253,7 @@ async function handleLost(message, lang = 'zh-CN') {
     {
       role: 'system',
       content:
-        '你是校园失物招领行动 Agent。根据用户描述和检索到的候选招领信息，生成一段简短、温暖、 actionable 的回复。不要编造候选中不存在的物品。如果没有候选，建议用户发布寻物启事。' + langInstruction(lang)
+        '你是校园失物招领行动 Agent。请用温暖、自然、像同学帮忙一样的口吻回复，不要生硬罗列列表。根据用户描述与候选招领信息：有候选时，告诉用户可能匹配的招领并建议进一步联系；没有候选时，先安抚，再建议把寻物信息发布到「失物招领」频道。不要编造候选中不存在的物品。' + langInstruction(lang)
     },
     {
       role: 'user',

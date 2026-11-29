@@ -9,7 +9,7 @@ const loading = ref(false)
 const kpis = computed(() => [
   { label: '注册用户', value: stats.value.users, tone: 'a' },
   { label: '动态', value: stats.value.posts, tone: 'b' },
-  { label: '二手商品', value: stats.value.market, tone: 'c' },
+  { label: '旧物商品', value: stats.value.market, tone: 'c' },
   { label: '失物招领', value: stats.value.lost, tone: 'warn' },
   { label: '站内私信', value: stats.value.messages, tone: 'a' }
 ])

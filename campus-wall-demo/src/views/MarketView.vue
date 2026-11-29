@@ -126,7 +126,7 @@ function timeText(ts) {
       <button class="nav-icon" aria-label="返回" @click="router.back()">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
-      <strong>二手市场</strong>
+      <strong>旧物集市</strong>
       <button class="publish-btn" @click="openPublish">发布</button>
     </header>
 
@@ -151,7 +151,7 @@ function timeText(ts) {
     <div class="list">
       <p v-if="loading" class="empty">正在加载…</p>
       <p v-else-if="!visible.length" class="empty">
-        这里还没有物品<br />发布第一件二手好物吧
+        这里还没有物品<br />发布第一件旧物吧
       </p>
       <button v-for="item in visible" :key="item.id" class="card" @click="detail = item">
         <div class="thumb">{{ item.category.slice(0, 1) }}</div>
@@ -213,12 +213,12 @@ function timeText(ts) {
     <div v-if="showPublish" class="overlay" @click.self="showPublish = false">
       <div class="sheet">
         <div class="sheet-head">
-          <strong>发布二手</strong>
+          <strong>发布旧物</strong>
           <button class="close" @click="showPublish = false">×</button>
         </div>
         <label class="field">
           <span>物品名称</span>
-          <input v-model="form.title" placeholder="例如：二手自行车、高数教材" maxlength="60" />
+          <input v-model="form.title" placeholder="例如：自行车、高数教材" maxlength="60" />
         </label>
         <label class="field">
           <span>描述</span>

@@ -146,7 +146,7 @@ async function doReset() {
 
     <div class="hero">
       <h1>有事，<br />上墙说</h1>
-      <p class="sub">发帖、找失物、逛二手，<br />都能被同学看到。</p>
+      <p class="sub">发帖、找失物、逛旧物，<br />都能被同学看到。</p>
     </div>
 
     <div class="panel">
@@ -208,7 +208,7 @@ async function doReset() {
         </button>
       </template>
 
-      <p class="foot">仅限吐鲁番本地在校学生使用</p>
+      <p class="foot">仅限吐鲁番职业技术学院在校学生使用</p>
     </div>
   </div>
 </template>

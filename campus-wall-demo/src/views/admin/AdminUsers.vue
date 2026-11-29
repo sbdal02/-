@@ -58,7 +58,7 @@ async function toggle(user) {
 }
 
 async function remove(user) {
-  if (!window.confirm(`确定要注销用户「${user.nickname}」（${user.email}）吗？\n\n注销后该账号将被彻底删除，包括其发布的动态、二手商品、私信与好友关系，无法恢复。`)) return
+  if (!window.confirm(`确定要注销用户「${user.nickname}」（${user.email}）吗？\n\n注销后该账号将被彻底删除，包括其发布的动态、旧物商品、私信与好友关系，无法恢复。`)) return
   acting.value = true
   try {
     await api.deleteUser(user.id)

@@ -12,7 +12,7 @@ const scope = ref('campus')
 const tabs = [
   { key: 'recommend', label: '推荐' },
   { key: 'treehole', label: '树洞' },
-  { key: 'market', label: '二手' }
+  { key: 'market', label: '旧物' }
 ]
 
 const feed = computed(() => {

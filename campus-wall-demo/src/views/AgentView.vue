@@ -108,7 +108,7 @@ const scenarios = [
 ]
 
 const defaultSuggest = [
-  '帮我写个二手出售文案',
+  '帮我写个旧物出售文案',
   '高数期末怎么复习？',
   '食堂有什么好吃的？',
   '宿舍几点熄灯？'
@@ -132,6 +132,13 @@ function renderMarkdown(text) {
   return text
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\n/g, '<br />')
+}
+
+function onResultAction(result) {
+  if (!result) return
+  if (result.actionKey === 'publishLost') {
+    router.push('/m/publish?channel=lost')
+  }
 }
 
 function scrollToBottom() {
@@ -608,6 +615,11 @@ onMounted(async () => {
                     </li>
                   </ul>
                   <p class="note">{{ message.result.note }}</p>
+                  <button
+                    v-if="message.result.actionKey"
+                    class="result-action"
+                    @click="onResultAction(message.result)"
+                  >{{ message.result.action }}</button>
                 </div>
               </div>
             </template>
@@ -1031,6 +1043,17 @@ onMounted(async () => {
   margin-top: 7px;
   font-size: 10px;
   color: var(--c-ink-3);
+}
+
+.result-action {
+  margin-top: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--c-primary-deep);
 }
 
 .voice-play {

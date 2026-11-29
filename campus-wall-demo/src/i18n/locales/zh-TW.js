@@ -56,7 +56,7 @@ export default {
     features: '功能介紹',
     changelog: '版本更新',
     serviceScope: '服務範圍',
-    serviceScopeValue: '僅限吐魯番本地在校學生（信箱註冊認證）',
+    serviceScopeValue: '僅限吐魯番職業技術學院在校學生（信箱註冊認證）',
     contentSafety: '內容安全',
     contentSafetyValue: '違規內容可被檢舉，管理員即時處置',
     contact: '聯絡我們',
@@ -64,7 +64,7 @@ export default {
     slogan: '火洲校園牆 · 讓校園生活更好玩',
     feature1: '校園動態與樹洞：匿名傾訴、頻道分類、按讚與留言',
     feature2: '小牆AI：問答、協助撰寫文案、圖片辨識與語音',
-    feature3: '校園服務：二手市場、失物招領、好友聊天',
+    feature3: '校園服務：舊物集市、失物招領、好友聊天',
     change1: 'v1.0.0 新增多語言、字體大小、儲存空間管理與聊天置頂免打擾',
     change2: 'v1.0.0 品牌更名為火洲校園牆，優化圖片與聊天體驗'
   }

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { channels, publishPostAsync, pushToast } from '../store'
 import { api } from '../api'
 import { compressImage } from '../image'
@@ -9,7 +9,8 @@ import MentionPicker from '../components/MentionPicker.vue'
 import EmojiPicker from '../components/EmojiPicker.vue'
 
 const router = useRouter()
-const channel = ref('treehole')
+const route = useRoute()
+const channel = ref(route.query.channel === 'lost' ? 'lost' : 'treehole')
 const body = ref('')
 const anonymous = ref(true)
 const selected = ref([])
